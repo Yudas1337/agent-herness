@@ -2,7 +2,7 @@ import path from 'node:path';
 import {existsSync} from 'node:fs';
 import os from 'node:os';
 import {root} from './environment.mjs';
-import {pathKey,shellKind,shellCommand} from './platform.mjs';
+import {pathKey,shellKind} from './platform.mjs';
 import {nativeStatus,isProvider} from './native-status.mjs';
 import {sessionTabName} from './ui-language.mjs';
 import {ProviderPermissions} from './provider-permissions.mjs';
@@ -42,7 +42,7 @@ export class SessionRecovery {
     if(state)state=this.invoke('hc',['get',worker.terminal]);
     if(isProvider(state))return {worker,restarted:false,status:nativeStatus(state)};
     if(worker.status==='starting'&&Date.now()-Date.parse(worker.launchStartedAt||'')<60000)return {worker,restarted:false,status:'starting'};
-    if(state?.state==='live'&&(!shellKind(state.foreground?.name)||state.status))throw Error('The existing terminal is busy or unrecognized; it was left untouched');
+    if(state?.state==='live'&&!shellKind(state.foreground?.name))throw Error('The existing terminal is busy or unrecognized; it was left untouched');
     if(worker.provider!=='codex'||!uuid(worker.providerSessionId)||!worker.providerSessionCwd||pathKey(worker.providerSessionCwd)!==pathKey(worker.cwd))throw Error('An exact saved Codex session is required for conversation recovery');
     this.store.write(()=>{
       const current=this.store.get('workers',id);
@@ -51,11 +51,9 @@ export class SessionRecovery {
     });
     try{
       const argv=[process.execPath,path.join(root,'scripts','agent.mjs'),worker.provider,worker.role||'worker',worker.id];
-      let reply;
-      if(state?.state==='live'){
-        this.invoke('hc',['send',worker.terminal,shellCommand(state.foreground.name,argv)]);
-        reply={terminal:worker.terminal,space:worker.space,tab:worker.tab};
-      }else reply=this.invoke('app',['do','space.new',JSON.stringify({name:worker.name,folder:worker.cwd,tab:sessionTabName(worker.role),argv,focus:false})]);
+      // Launch argv directly; a recovered shell may retain stale OSC status or
+      // an unfinished composer. Never type a launcher command into that shell.
+      const reply=this.invoke('app',['do','space.new',JSON.stringify({name:worker.name,folder:worker.cwd,tab:sessionTabName(worker.role),argv,focus:false})]);
       if(!/^t[a-z0-9]+$/.test(reply.terminal||''))throw Error('Session recovery was not confirmed');
       return this.store.write(()=>{
         if(reply.terminal!==worker.terminal)for(const q of this.store.list('decisions').filter(q=>q.status==='pending'&&q.to===worker.terminal))this.store.update('decisions',q.id,{to:reply.terminal});

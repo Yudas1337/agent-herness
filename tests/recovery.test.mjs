@@ -56,3 +56,11 @@ test('a new OS boot marks old active tasks recoverable even when native provider
     assert.deepEqual(codexResumeArguments(f.worker),['resume',session]);
   }finally{f.store.close();}
 });
+test('a recovered shell with stale provider status is replaced through native argv without typing into its composer',()=>{
+  const f=fixture();try{
+    f.states.set('t1',{state:'live',reported:false,status:{state:'working',app:'codex'},foreground:{name:'powershell.exe'}});
+    assert.equal(f.recovery.restore(f.lead.id).restarted,true);
+    const launches=f.calls.filter(c=>c.target==='app');assert.equal(launches.length,1);assert.equal(f.calls.filter(c=>c.args[0]==='send'||c.args[0]==='keys').length,0);
+    assert.ok(JSON.parse(launches[0].args[2]).argv.includes(f.lead.id));
+  }finally{f.store.close();}
+});
