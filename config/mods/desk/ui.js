@@ -1,6 +1,8 @@
 import { div } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
 import { openOverlay, closeOverlay, theme, props, shared, setShared, run } from 'herdr';
+import { locale } from './i18n.js';
+import { formatDate } from './i18n-core.js';
 const tokens = { bg: 'chrome', panel: 'surface', card: 'raised', line: 'border', text: 'foreground', muted: 'muted', dim: 'dim', lime: 'accent', purple: 'ansi5', cyan: 'ansi6', pink: 'ansi13', orange: 'ansi3', green: 'ansi2', red: 'ansi1', onAccent: 'solid_foreground', selected: 'selected', hover: 'hover' };
 export const C = new Proxy({}, { get: (_target, key) => theme()[tokens[key]] || theme().foreground });
 export const STATUS = { working: 'KERJA', blocked: 'PUTUSAN', done: 'SELESAI', idle: 'IDLE', offline: 'BELUM AKTIF', starting: 'MEMULAI', unreported: 'SESI', error: 'ERROR' };
@@ -11,16 +13,10 @@ export const navItems = [{ id: 'inbox', label: 'Inbox' }, { id: 'pr', label: 'PR
 export const data = () => shared('desk.snapshot') || { projects: [], workers: [], tasks: [], decisions: [], events: [], repos: [], usage: [] };
 export const small = text => div().text_size(9).font_medium().text_color(C.muted).child(String(text ?? ''));
 export const tag = (text, color = C.lime) => div().px(5).py(2).bg(color + '18').border_1().border_color(color + '60').text_color(color).text_size(9).font_semibold().child(String(text ?? ''));
-export const button = (id, text, action, primary = false) => h_flex().id(id).h(27).px(8).gap(5).items_center().justify_center().border_1().border_color(primary ? C.lime : C.line).bg(primary ? C.lime : C.panel).text_color(primary ? C.onAccent : C.text).text_size(10).font_medium().cursor_pointer().hover(s => s.bg(primary ? C.lime : C.hover)).on_click(action).child(String(text));
+export const button = (id, text, action, primary = false) => h_flex().id(id).h(27).px(8).gap(5).items_center().justify_center().border_1().border_color(primary ? C.lime : C.line).bg(primary ? C.lime : C.panel).text_color(primary ? C.onAccent : C.text).text_size(10).font_medium().cursor_pointer().hover(s => s.bg(primary ? C.lime : C.hover)).on_click(action).child(String(text ?? ''));
 export const blank = (title, detail = '') => v_flex().w_full().p(18).gap(8).border_1().border_color(C.line).bg(C.panel).child(div().text_size(13).text_color(C.text).child(title)).when(Boolean(detail), el => el.child(div().text_size(11).text_color(C.muted).child(detail)));
 export const section = (title, color = C.lime) => h_flex().gap(7).items_center().child(div().w(7).h(7).bg(color)).child(div().font_semibold().text_size(12).text_color(C.text).child(title));
-export const date = (value, time = false) => {
-  const d = new Date(new Date(value).getTime() + 7 * 3600000);
-  if (!Number.isFinite(d.getTime())) return '—';
-  const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
-  const pad = n => String(n).padStart(2, '0');
-  return `${pad(d.getUTCDate())} ${months[d.getUTCMonth()]}${time ? ' ' + pad(d.getUTCHours()) + ':' + pad(d.getUTCMinutes()) : ''}`;
-};
+export const date = (value, time = false) => formatDate(value, locale(), time);
 export function openScreen(screen, extra = {}) {
   const previous = shared('desk.screenOverlay'); if (previous) closeOverlay(previous);
   setShared('desk.activeNav', screen);

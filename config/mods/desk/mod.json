@@ -2,17 +2,17 @@
   "place": "none",
   "palette": [
     {
-      "title": "Agent Desk: Panduan mulai",
+      "title": "Agent Desk: Getting started",
       "command": "desk.help",
       "words": "dashboard worker coordinator"
     },
     {
-      "title": "Agent Desk: Tambah worker",
+      "title": "Agent Desk: Add worker",
       "command": "desk.worker",
       "words": "claude codex worker"
     },
     {
-      "title": "Agent Desk: Tambah koordinator",
+      "title": "Agent Desk: Add coordinator",
       "command": "desk.coordinator",
       "words": "coordinator claude codex"
     },
@@ -33,13 +33,23 @@
       "command": "desk.kanban"
     },
     {
-      "title": "Agent Desk: Ringkasan",
+      "title": "Agent Desk: Summary",
       "command": "desk.summary"
     },
     {
-      "title": "Agent Desk: Pilih tema",
+      "title": "Agent Desk: Choose theme",
       "command": "desk.themes",
       "words": "theme appearance light dark"
+    },
+    {
+      "title": "Agent Desk: Language — English",
+      "command": "desk.language-en",
+      "words": "language english en"
+    },
+    {
+      "title": "Agent Desk: Bahasa — Indonesia",
+      "command": "desk.language-id",
+      "words": "language bahasa indonesia id"
     }
   ]
 }

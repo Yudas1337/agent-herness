@@ -1,36 +1,37 @@
 # Agent Herness
 
-**Satu ruang kerja native untuk mengarahkan Claude Code dan Codex.**
+**One native workspace for directing Claude Code and Codex.**
 
 [![Tests](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml/badge.svg)](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml)
 ![Windows x64](https://img.shields.io/badge/platform-Windows_x64-0078D4)
 ![Node 24+](https://img.shields.io/badge/Node.js-24%2B-43853D)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 
-Dashboard dan workflow lokal di atas [Herdr](https://herdr.dev/): explorer proyek di kiri, terminal agent di tengah, board atau detail worker di kanan. UI memakai mod JavaScript native Herdr; backend memakai Node.js dan SQLite, tanpa dependensi npm tambahan.
+A local control center built on [Herdr](https://herdr.dev/): projects and workers on the left, agent terminals in the middle, and a board or worker details on the right. The interface uses native Herdr JavaScript mods; the backend uses Node.js and SQLite with no additional npm dependencies.
 
-![Ringkasan dalam tema Charcoal Lime](docs/screenshots/summary.png)
+![Activity summary in Charcoal Lime](docs/screenshots/summary.png)
 
-*Semua screenshot README berasal dari aplikasi native dengan fixture **DATA UJI**. Angka, repo, dan laporan di gambar adalah contoh pemeriksaan tampilan, bukan pekerjaan model atau tagihan nyata.*
+*All README screenshots show the native application with clearly labeled **DEMO** fixtures. Numbers, repositories, tasks, and reports are layout examples, not real model work or actual bills.*
 
-## Fitur
+## Features
 
-| Menu | Kegunaan |
+| Menu | What it does |
 | --- | --- |
-| **Inbox** | Tinjau usulan koordinator, jawab pertanyaan, lihat riwayat keputusan. |
-| **PR / MR** | Pull request GitHub atau merge request GitLab; filter, cari, buka di browser, jadikan tugas. |
-| **Issue** | Issue kedua provider, termasuk host perusahaan yang dikonfigurasi. |
-| **Kanban** | Backlog → Siap → Dikerjakan → Review → Selesai; lingkup, prioritas, jenis, dan worker. |
-| **Ringkasan** | Grafik 7/14/30 hari: tugas, sesi, inbox, jenis pekerjaan, status, metadata biaya yang tersedia. |
-| **Files / Changes** | Jelajahi file dan diff native untuk sesi/worktree terpilih. |
-| **Worker** | Ringkas, Detail, Riwayat: laporan publik, branch, HEAD, perubahan Git, tugas, dan aktivitas. |
-| **Tema** | 20 palet terang/gelap untuk dashboard dan terminal, tersimpan antarsesi. |
+| **Inbox** | Review coordinator proposals, answer questions, and browse decision history. |
+| **PR / MR** | Read GitHub pull requests and GitLab merge requests; search, filter, open in your browser, or create a local task. |
+| **Issue** | Read issues from both providers, including configured enterprise hosts. |
+| **Kanban** | Backlog → Ready → In progress → Review → Done, with task scope, priority, category, and assignment. |
+| **Summary** | 7/14/30-day charts for tasks, worker sessions, inbox activity, categories, status changes, and available cost metadata. |
+| **Files / Changes** | Native file browsing and diffs for the selected session/worktree. |
+| **Worker** | Summary, Details, and History: public reports, branch, HEAD, Git changes, tasks, and recorded events. |
+| **Themes** | 20 light/dark palettes for the dashboard and terminal, saved between sessions. |
+| **EN / ID** | English by default, with a persistent Bahasa Indonesia option. |
 
-Setiap worker mendapat **Git worktree terpisah**. Usulan koordinator menunggu keputusan pengguna; antrean tugas tersimpan di SQLite dan menunggu provider siap. Maksimal dua tugas tercatat berjalan bersamaan. Login, kepercayaan folder, dan izin tool ditangani provider di terminalnya.
+Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
-## Instalasi
+## Quick start
 
-Prasyarat: **Windows x64**, **Node.js 24+**, **Git for Windows**, serta Claude Code dan/atau Codex CLI yang sudah terinstal dan dapat login dari terminal Windows biasa.
+Requirements: **Windows x64**, **Node.js 24+**, **Git for Windows**, and Claude Code and/or Codex CLI installed and able to log in from a normal Windows terminal.
 
 ```powershell
 git clone https://github.com/Yudas1337/agent-herness.git
@@ -39,125 +40,132 @@ node scripts/install.mjs
 npm start
 ```
 
-Setelah setup, kamu juga bisa membuka **Buka Agent Desk.cmd** dari Windows Explorer. Gunakan akun Windows biasa yang dipakai untuk login provider.
+After setup, you can also double-click **Buka Agent Desk.cmd** in Windows Explorer. Use the normal Windows account that owns your provider login.
 
-Setup mengunduh binary resmi Herdr app/core, memverifikasi SHA-256 dari manifest resmi, membuat konfigurasi lokal, dan menyiapkan repo percobaan **Ruang kendali**. Setup tidak memulai model. Binary, data, dan kredensial lokal tidak masuk Git. Periksa kesiapan file dengan `node scripts/install.mjs --check`.
+Setup downloads official Herdr app/core binaries, verifies their SHA-256 against official release manifests, creates local configuration, and prepares a starter control-room repository. Setup does not start a model. Binaries, local data, worktrees, and credentials are excluded from Git. Check runtime file readiness with `node scripts/install.mjs --check`.
 
-1. Pilih **+ Proyek** dan repo Git lokal dengan minimal satu commit.
-2. Pilih **+ Worker** untuk Claude atau Codex. Untuk koordinator, gunakan tombol di board atau command palette **Agent Desk: Tambah koordinator**.
-3. Baca dan jawab prompt trust/login langsung di terminal provider.
-4. Beri tugas di terminal, atau buat tugas di **Kanban**, lalu pilih **Jalankan** dan worker tujuan.
-5. Klik worker untuk memeriksa progres, detail Git, dan riwayat. Tinjau usulan melalui **Inbox**.
+1. Select **+ Project** and a local Git repository with at least one commit.
+2. Select **+ Worker** for Claude or Codex. For a coordinator, use the board button or **Agent Desk: Add coordinator** in the command palette.
+3. Read and answer trust/login prompts directly in the provider terminal.
+4. Enter work in the terminal, or create a **Kanban** task, choose **Select worker & run**, and assign a worker.
+5. Select a worker to inspect its progress, Git details, and history. Review proposals in **Inbox**.
 
-Contoh pesan koordinator:
+Example coordinator request:
 
-> Untuk proyek ini, usulkan worker backend dengan Claude dan frontend dengan Codex. Jelaskan lingkup tugas dan tunggu keputusan saya di Inbox.
+> Propose a Claude backend worker and a Codex frontend worker for this project. Explain their scopes and wait for my decision in Inbox.
 
-Worktree berasal dari commit HEAD; perubahan lokal yang belum dikomit tidak ikut disalin. Memindahkan kartu hanya mengubah tahap; **Jalankan** mengantrekan eksekusi. Chat langsung di terminal berada di luar batas dua tugas antrean dashboard.
+Worktrees start from HEAD; uncommitted local changes are excluded. Moving a card updates its tracker stage; **Run** queues execution. Direct terminal conversations follow the provider's behavior and are outside the dashboard's two-task queue limit.
 
-## 20 tema
+## Interface language
 
-![Pemilih 20 tema](docs/screenshots/themes.png)
+**English is the default.** Click **EN** or **ID** in the top bar to switch between English and Bahasa Indonesia. The choice is saved in Herdr's local shared state and survives reopening the application. The command palette also provides both language choices.
 
-Klik **Tema** atau cari **Agent Desk: Pilih tema** di command palette. Pilihan mengubah mode terang/gelap sekaligus, mempertahankan pengaturan pengguna lainnya.
+Dashboard navigation, controls, task status labels, forms, charts, help, and dates follow the selected language. Project names, task descriptions, worker reports, code, and provider output retain their original text. Herdr's upstream panels and provider terminals keep their own language settings. This README is maintained in English.
 
-| Jenis | Pilihan |
+## Twenty themes
+
+![Theme picker](docs/screenshots/themes.png)
+
+Click **Themes**, or search for **Agent Desk: Choose theme** in the command palette. Selecting a palette switches light/dark appearance as needed while preserving other preferences.
+
+| Type | Palettes |
 | --- | --- |
-| Gelap | Charcoal Lime, Midnight Blue, Ocean, Amethyst, Nordic, Mocha, Amber, Solar Dark, Graphite, Cyberpunk, Moss, Rose, Crimson, Slate, Obsidian |
-| Terang | Paper, Sand, Arctic, Lavender |
-| Kontras tinggi | High Contrast |
+| Dark | Charcoal Lime, Midnight Blue, Ocean, Amethyst, Nordic, Mocha, Amber, Solar Dark, Graphite, Cyberpunk, Moss, Rose, Crimson, Slate, Obsidian |
+| Light | Paper, Sand, Arctic, Lavender |
+| High contrast | High Contrast |
 
 <details>
-<summary>Lihat Paper, Kanban, dan riwayat worker</summary>
+<summary>View Paper, Kanban, and worker history</summary>
 
-**Tema Paper**
+**Paper theme**
 
-![Ringkasan tema terang](docs/screenshots/light.png)
+![Light summary](docs/screenshots/light.png)
 
 **Kanban**
 
-![Kanban tugas](docs/screenshots/kanban.png)
+![Task board](docs/screenshots/kanban.png)
 
-**Riwayat worker**
+**Worker history**
 
-![Laporan publik worker](docs/screenshots/worker.png)
+![Public worker reports](docs/screenshots/worker.png)
 
 </details>
 
-## GitHub dan GitLab
+## GitHub and GitLab
 
-Tambahkan proyek dengan `remote origin`, buka **PR** atau **Issue**, pilih proyek, lalu **Refresh**. Repo publik dapat dibaca tanpa token. Untuk repo privat:
+Add a project with an `origin` remote, open **PR** or **Issue**, select the project, and **Refresh**. Public repositories can be read without a token. For private repositories, use one of these:
 
-- Gunakan login `gh` untuk GitHub atau `glab` untuk GitLab yang sudah ada.
-- Pilih **Koneksi akun**, isi provider, host, dan token baca. Token disimpan terenkripsi dengan **Windows DPAPI CurrentUser**, terikat akun Windows pemiliknya.
-- Environment `GH_TOKEN`/`GITHUB_TOKEN` hanya untuk `github.com` secara default; `GH_HOST`/`GITHUB_HOST` mengikat host lain. Token enterprise `GH_ENTERPRISE_TOKEN`/`GITHUB_ENTERPRISE_TOKEN` memerlukan binding host eksplisit. `GITLAB_TOKEN`/`GLAB_TOKEN` memakai `gitlab.com` atau host pada `GITLAB_HOST`.
+- An existing `gh` login for GitHub or `glab` login for GitLab.
+- **Account connections**: enter the provider, host, and a read token. Tokens are encrypted with **Windows DPAPI CurrentUser**, bound to the owning Windows account.
+- Host-bound environment tokens. `GH_TOKEN`/`GITHUB_TOKEN` default to `github.com`; `GH_HOST`/`GITHUB_HOST` bind them to another host. Enterprise tokens `GH_ENTERPRISE_TOKEN`/`GITHUB_ENTERPRISE_TOKEN` require an explicit host binding. `GITLAB_TOKEN`/`GLAB_TOKEN` default to `gitlab.com`, or the host in `GITLAB_HOST`.
 
-GitHub memerlukan izin baca repo, PR, dan issues sesuai jenis token/reponya; GitLab memerlukan `read_api`. Jangan menaruh token dalam source atau command line. Koneksi perlu dikonfigurasi ulang saat pindah komputer/akun Windows.
+GitHub needs read access to the repository, pull requests, and issues appropriate to the token type; GitLab needs `read_api`. Keep tokens out of source code and command lines. Configure connections again when moving to another machine or Windows account.
 
-Integrasi remote memakai GET. Maksimal 300 item per jenis per repo dimuat setiap refresh; hasil parsial diberi label. Cache lama tetap terlihat dengan penanda jika API gagal. Host perusahaan dengan API di root didukung; instalasi pada subpath khusus perlu penyesuaian API base. Dashboard tidak melakukan push, merge, close issue, atau deployment otomatis.
+Remote integrations use GET requests. Each refresh loads at most 300 items per type per repository and labels partial results. If the API fails, the previous cache remains visible with a stale marker. Enterprise APIs at a host's root are supported; installations under a custom subpath need an API-base adjustment. The dashboard does not automatically push, merge, close issues, or deploy.
 
-## Ringkasan dan progres
+## Summary and public progress
 
-Grafik memakai event tersimpan dengan batas tanggal **Asia/Jakarta**. Data kosong tampil kosong/nol; aktivitas yang belum pernah dicatat tidak direkonstruksi. **Lampu Sehat** menghitung perubahan status, bukan uptime.
+Charts use recorded events and **Asia/Jakarta** date boundaries. Empty data stays empty/zero; unrecorded past activity is not reconstructed. **Worker health** counts status changes, not uptime.
 
-Sesi Claude baru melaporkan metadata statusline. Pengamatan biaya pertama menjadi baseline; hanya kenaikan berikutnya masuk grafik. Angka itu **setara API dari CLI, bukan tagihan langganan**. USD Codex dan sisa kuota tidak diestimasi. Worker lama mendapat statusline pada peluncuran sesi berikutnya.
+New Claude sessions report statusline metadata. The first cost observation becomes a baseline; subsequent positive increases enter the chart. This is **CLI-reported API-equivalent cost, not a subscription bill**. Codex USD cost and remaining quota are not estimated. Existing workers receive the statusline integration on their next session launch.
 
-Tracker menyimpan laporan publik, keputusan, dan status tugas; tidak mengambil reasoning internal model. Worker bisa melapor dengan CLI lokal:
+The tracker stores public reports, decisions, and task status, without collecting internal model reasoning. Workers can report through the local CLI:
 
 ```powershell
 node scripts/desk.mjs help
 node scripts/desk.mjs progress '@progress.json'
 ```
 
-Contoh `progress.json`:
+Example `progress.json`:
 
 ```json
 {
   "worker": "worker-id",
   "phase": "build",
-  "next": "Menjalankan pengujian",
-  "report": "Validasi form selesai; pengujian sedang dijalankan."
+  "next": "Run the tests",
+  "report": "Form validation is implemented; tests are running."
 }
 ```
 
-Gunakan `done`/`fail` sesuai schema `help` untuk hasil tugas. Tugas yang sudah dikirim tidak dikirim ulang otomatis ketika sesi terputus; periksa hasil terakhir sebelum menugaskan ulang.
+Use `done`/`fail` according to the `help` schema to record task results. Already-delivered tasks are not automatically replayed after a disconnect; inspect the latest result before assigning them again.
 
-## Struktur dan data lokal
+## Source and local data
 
 ```text
-config/layouts/agent-desk.json  Layout native tiga panel
-config/mods/desk/              UI, layar, grafik, tracker, tema
-config/themes/                20 palet terminal dan antarmuka
-scripts/                      Launcher, CLI, workflow, integrasi, setup
-templates/control-room/       Template repo percobaan
-tests/                        Tes Node, SQLite, dan Git sementara
-docs/                         Verifikasi dan screenshot
+config/layouts/agent-desk.json  Native three-panel layout
+config/mods/desk/              UI, screens, charts, tracker, themes, i18n
+config/themes/                20 terminal and interface palettes
+scripts/                      Launcher, CLI, workflow, integrations, setup
+templates/control-room/       Starter repository template
+tests/                        Node, SQLite, and temporary Git tests
+docs/                         Verification and screenshots
 ```
 
-| Lokasi lokal — diabaikan Git | Isi |
+| Local path — excluded from Git | Contents |
 | --- | --- |
-| `config-base/runtime.json` | Profil Windows dan override command provider; lihat `runtime.example.json`. |
-| `data/desk.sqlite` | Proyek, worker, tugas, keputusan, event, metadata pemakaian. |
-| `data/connections.json` | Token terlindungi DPAPI. |
-| `data/herdr-core/agent-desk/` | State dan riwayat terminal native. |
-| `worktrees/` | Checkout tiap worker; simpan jika masih ada pekerjaan. |
-| `runtime/`, `downloads/` | Binary resmi dan arsip rilis. |
-| `control-room/` | Repo percobaan lokal. |
+| `config-base/runtime.json` | Windows profile and provider command overrides; see `runtime.example.json`. |
+| `config/shared.json` | Local UI state, including the selected interface language. |
+| `data/desk.sqlite` | Projects, workers, tasks, decisions, events, and usage metadata. |
+| `data/connections.json` | DPAPI-protected tokens. |
+| `data/herdr-core/agent-desk/` | Native terminal state and history. |
+| `worktrees/` | Worker checkouts; preserve unfinished work. |
+| `runtime/`, `downloads/` | Official binaries and release archives. |
+| `control-room/` | Local starter repository. |
 
-Provider native dan instalasi npm umum dideteksi otomatis. Untuk lokasi lain, atur `providers.claude` atau `providers.codex` pada runtime lokal: `{ "command": "C:\\path\\provider.exe", "args": [] }`.
+Common native/npm provider installations are detected automatically. For another location, set `providers.claude` or `providers.codex` in local runtime configuration: `{ "command": "C:\\path\\provider.exe", "args": [] }`.
 
-Menutup jendela tidak menghentikan worker/monitor. **Stop** meminta interupsi dan membatalkan tugas antrean. Reboot menghentikan proses; buka launcher, pilih **Mulai** setelah sesi kembali menjadi shell, dan gunakan resume provider bila perlu.
+Closing the window does not stop workers or the monitor. **Stop** requests an interrupt and cancels tracked queued work. A reboot stops processes; reopen the launcher, select **Start** when a session returns to a shell, and use the provider's resume feature if needed.
 
-## Pengembangan
+## Development and verification
 
 ```powershell
 npm test
 node scripts/control.mjs app check "$PWD/config/mods/desk"
 ```
 
-Tes mencakup SQLite, antrean lintas koneksi, cancellation, worktree, status provider, remote/paginasi, binding host token, cache, tanggal, biaya, installer, dan tema. CI memakai Windows dan Node 24.
+Tests cover SQLite persistence, cross-connection queue claims, cancellation races, worktrees, provider status, remote parsing/pagination, credential host binding, stale caches, dates, usage baselines, setup, themes, and translations. CI runs on Windows with Node 24.
 
-Preview native terpisah, tanpa model/proyek nyata:
+Run an isolated native UI preview without real models or projects:
 
 ```powershell
 npm run preview:ui
@@ -166,19 +174,19 @@ node scripts/preview.mjs shot summary.png
 npm run preview:stop
 ```
 
-Preview memakai app home, state, dan core session terpisah di `.preview/`. Fixture diberi label DATA UJI; aksi kerja nyata dinonaktifkan. Baca [catatan verifikasi](docs/verification.md). Respons model/login kedua provider dan DPAPI akun desktop belum teruji end-to-end dari sesi coding terbatas ini; coba tugas kecil dari Windows biasa setelah login.
+Preview uses a separate app home, state, and core session under `.preview/`. Fixtures are labeled DEMO and real work actions are disabled. See [verification notes](docs/verification.md). Live provider response/login and desktop-account DPAPI have not been verified end to end from this restricted coding session; try a small task from your normal Windows session after login.
 
-## Pemecahan masalah
+## Troubleshooting
 
-- **Pipe Access denied**: core dimiliki konteks Windows lain, misalnya elevated/SSH. Hentikan core dari konteks pemiliknya lalu buka launcher dari desktop biasa. Jangan reset kredensial/database provider.
-- **Worker belum aktif**: buka terminalnya, periksa login/error, pilih **Mulai** setelah program sebelumnya keluar ke shell.
-- **Layout**: **Ctrl+Shift+L** memilih layout; **Ctrl+Alt+Shift+Esc** adalah escape hatch Herdr.
-- **Setup belum lengkap**: jalankan ulang `node scripts/install.mjs`. Konfigurasi yang sudah ada dipertahankan.
+- **Pipe Access denied**: a core belongs to another Windows context, such as an elevated terminal or SSH session. Stop it from its owning context, then open the launcher from the normal desktop. Do not reset provider credentials or databases.
+- **Worker offline**: open its terminal, inspect login/errors, and select **Start** once the previous program has exited to a shell.
+- **Layout recovery**: **Ctrl+Shift+L** selects a layout; **Ctrl+Alt+Shift+Esc** is Herdr's escape hatch.
+- **Incomplete setup**: rerun `node scripts/install.mjs`. Existing configuration files are preserved.
 
-## Lisensi dan upstream
+## License and upstream
 
-[Apache-2.0](LICENSE); atribusi pada [NOTICE](NOTICE). Kustomisasi komunitas ini tidak berafiliasi dengan Herdr, Anthropic, atau OpenAI. CLI dan akun model disiapkan terpisah.
+[Apache-2.0](LICENSE); attribution in [NOTICE](NOTICE). This community customization is not affiliated with Herdr, Anthropic, or OpenAI. Model CLIs and accounts are configured separately.
 
-Versi awal terverifikasi: Herdr app **0.1.21**, core **0.1.23**. Installer mesin baru mengambil rilis resmi terbaru; kompatibilitas versi selanjutnya perlu diperiksa. Binary tidak disertakan dalam Git. Lisensi dan third-party notices upstream tetap ada dalam hasil ekstraksi.
+Initially verified binaries: Herdr app **0.1.21**, core **0.1.23**. Setup on a new machine downloads the latest official releases; later versions may require compatibility checks. Binaries are not committed. Upstream licenses and third-party notices remain in extracted runtime directories.
 
-[Herdr](https://herdr.dev/) · [Panduan](https://herdr.dev/guide/) · [Herdr App](https://github.com/herdrdev/herdr-app) · [Herdr Core](https://github.com/herdrdev/herdr-core).
+[Herdr](https://herdr.dev/) · [Guide](https://herdr.dev/guide/) · [Herdr App](https://github.com/herdrdev/herdr-app) · [Herdr Core](https://github.com/herdrdev/herdr-core).
