@@ -3,14 +3,15 @@ import { div } from 'gpui-kit';
 import { v_flex, h_flex, Input, Textarea } from 'gpui-base';
 import { agents, props, shared, setShared, closeOverlay } from 'herdr';
 import { C, data, small, tag, button, blank, section, date, STAGES, PHASE, TASK_STATUS, openForm, openScreen, closeScreen, selectWorker, stageOf } from './ui.js';
+import { connectionForm } from './connections.js';
 import { chart, metric } from './charts.js';
 
 export function screenFrame(view, title, subtitle, controls, body) {
   return v_flex().size_full().bg(C.bg).text_color(C.text).border_1().border_color(C.line).track_focus(view.handle)
-    .on_key_down((event, cx) => { if (event.key === 'escape') { closeScreen(); cx.stop_propagation(); } })
+    .on_key_down((event, cx) => { if (event.key === 'escape') { if (!view.busy) closeScreen(); cx.stop_propagation(); } })
     .child(h_flex().h(80).px(18).gap(10).items_center().border_b_1().border_color(C.line)
       .child(v_flex().flex_1().min_w(0).gap(8).child(div().text_size(23).font_semibold().child(t(title))).child(small(t(subtitle))))
-      .children(controls || []).child(button('screen-close', 'ESC ×', () => closeScreen())))
+      .children(controls || []).child(button('screen-close', 'ESC ×', () => { if (!view.busy) closeScreen(); })))
     .when(Boolean(view.pageError), el => el.child(div().p(12).text_color(C.orange).text_size(11).child(t(view.pageError))))
     .child(body);
 }
@@ -48,7 +49,7 @@ export function remoteScreen(view, cx, kind) {
     .child(v_flex().flex_1().min_h(0).id('remote-list-scroll').overflow_y_scrollbar().gap(10)
       .children(projects.map(project => {
         const repo = repos.find(r => r.project === project.id);
-        return h_flex().p(10).gap(8).bg(C.panel).items_center().child(div().flex_1().min_w(0).text_size(10).text_color(repo?.error ? C.orange : C.muted).child(t(`${project.name} · ${repo?.remote?.host || t('remote belum dibaca')} · ${repo?.error || (repo?.fetchedAt ? t('Diperbarui ') + date(repo.fetchedAt, true) : t('Klik REFRESH untuk membaca PR/Issue'))}${repo?.partial ? t(' · SEBAGIAN (batas 300 per jenis)') : ''}`))).child(button('connect-repo-' + project.id, t('KONEKSI'), () => openForm('connect', { host: repo?.remote?.host || '', provider: repo?.remote?.provider || 'github' })));
+        return h_flex().p(10).gap(8).bg(C.panel).items_center().child(div().flex_1().min_w(0).text_size(10).text_color(repo?.error ? C.orange : C.muted).child(t(`${project.name} · ${repo?.remote?.host || t('remote belum dibaca')} · ${repo?.error || (repo?.fetchedAt ? t('Diperbarui ') + date(repo.fetchedAt, true) : t('Klik REFRESH untuk membaca PR/Issue'))}${repo?.partial ? t(' · SEBAGIAN (batas 300 per jenis)') : ''}`))).child(button('connect-repo-' + project.id, t('KONEKSI'), () => openForm('connect', { project: project.id, host: repo?.remote?.host || '', provider: repo?.remote?.provider || 'github' })));
       }))
       .children(rows.slice(0, 150).map(item => v_flex().p(14).gap(9).bg(C.card).border_l(3).border_color(kind === 'pr' ? C.purple : C.orange)
         .child(h_flex().gap(7).items_center().child(tag(`${item.provider === 'gitlab' && kind === 'pr' ? 'MR' : kind === 'pr' ? 'PR' : 'ISSUE'} #${item.number}`, kind === 'pr' ? C.purple : C.orange)).child(div().flex_1().text_size(13).font_semibold().child(item.title)).when(item.draft, el => el.child(tag('DRAFT', C.muted))).when(item.stale, el => el.child(tag(t('CACHE LAMA'), C.orange))))
@@ -77,6 +78,9 @@ export function kanbanScreen(view, cx) {
             .child(div().text_size(12).font_semibold().child(task.title))
             .when(Boolean(task.description), el => el.child(div().text_size(10).text_color(C.muted).child(task.description.slice(0, 260))))
             .child(tag(t(TASK_STATUS[task.status] || task.status), task.status === 'completed' ? C.lime : C.cyan))
+            .when(Boolean(task.jira), el => el.child(tag(task.jira.key + ' · ' + task.jira.status + (task.jira.syncPending ? ' · pending refresh' : ''), C.cyan))
+              .child(h_flex().gap(5).child(button('kanban-jira-status-' + task.id, t('Status Jira'), () => openForm('jira-transition', { task: task.id })))
+                .child(button('kanban-jira-open-' + task.id, t('Buka Jira'), (_e, cx) => view.action(cx, 'jira-open', { task: task.id })))))
             .child(small(worker ? `${worker.name} · ${worker.provider}` : t('Belum ditugaskan')))
             .child(v_flex().gap(5).child(button('move-' + task.id, t('PINDAH TAHAP ›'), () => openForm('move-task', { task: task.id })))
               .when(task.status === 'backlog', el => el.child(button('queue-' + task.id, t('PILIH WORKER & JALANKAN'), () => openForm('queue-task', { task: task.id }), true)))
@@ -117,29 +121,18 @@ export function summaryScreen(view, cx) {
 export function extraForm(view, cx) {
   const p = props(); const snapshot = data(); const task = snapshot.tasks.find(item => item.id === p.task);
   const frame = v_flex().size_full().p(20).gap(12).bg(C.bg).text_color(C.text).track_focus(view.handle)
-    .on_key_down((e, cx) => { if (e.key === 'escape' && !view.busy) { closeOverlay(p.overlay); cx.stop_propagation(); } });
+    .on_key_down((e, cx) => { if (e.key === 'escape') { if (!view.busy) closeOverlay(p.overlay); cx.stop_propagation(); } });
   const field = text => div().text_size(10).text_color(C.muted).child(t(text));
-  if (p.mode === 'connect') return frame
-    .child(div().text_size(20).font_semibold().child(t('KONEKSI GITHUB / GITLAB')))
-    .child(small(t('Token disimpan terenkripsi oleh akun Windows kamu. Izin baca repo, PR/MR, dan Issue sudah cukup.')))
-    .child(h_flex().gap(6).child(button('connect-github', 'GITHUB', (_e, cx) => { view.connectionProvider = 'github'; if (['github.com', 'gitlab.com'].includes(view.hostInput.value())) view.hostInput.set_value('github.com'); cx.notify(); }, view.connectionProvider === 'github')).child(button('connect-gitlab', 'GITLAB', (_e, cx) => { view.connectionProvider = 'gitlab'; if (['github.com', 'gitlab.com'].includes(view.hostInput.value())) view.hostInput.set_value('gitlab.com'); cx.notify(); }, view.connectionProvider === 'gitlab')))
-    .child(field(t('HOST · contoh github.com / gitlab.com / gitlab.perusahaan.id')))
-    .child(Input.new(view.hostInput).h(34).px(8).bg(C.bg).border_1().border_color(C.line).text_size(12))
-    .child(field('ACCESS TOKEN'))
-    .child(Input.new(view.tokenInput).h(34).px(8).bg(C.bg).border_1().border_color(C.line).text_size(12))
-    .child(small(t('Jika sudah login dengan gh/glab atau mengatur token environment untuk github.com/gitlab.com, koneksi tersebut dipakai otomatis.')))
-    .child(div().flex_1())
-    .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.orange).child(t(view.error))))
-    .child(h_flex().gap(6).justify_end().child(button('connect-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); })).child(button('connect-save', view.busy ? t('MENYIMPAN…') : t('SIMPAN KONEKSI'), (_e, cx) => view.connect(cx), true)));
+  if (p.mode === 'connect') return connectionForm(view, cx);
   if (p.mode === 'move-task') return frame
     .child(div().text_size(19).font_semibold().child(t('PINDAH TAHAP')))
     .child(div().text_size(12).child(task?.title || t('Tugas tidak ditemukan')))
     .child(small(t('Tahap tracker terpisah dari status eksekusi agent.')))
     .children(STAGES.map(stage => button('move-choice-' + stage.id, t(stage.name), (_e, cx) => view.action(cx, 'task-move', { task: p.task, stage: stage.id }, true), stageOf(task || {}) === stage.id)))
-    .child(div().flex_1()).child(button('move-cancel', t('TUTUP'), () => closeOverlay(p.overlay)));
+    .child(div().flex_1()).child(button('move-cancel', t('TUTUP'), () => { if (!view.busy) closeOverlay(p.overlay); }));
   const queue = p.mode === 'queue-task';
   const project = queue ? task?.project || snapshot.workers.find(w => w.id === task?.worker)?.project : view.project;
-  const workers = snapshot.workers.filter(w => w.project === project && w.role !== 'coordinator');
+  const workers = snapshot.workers.filter(w => !w.archived && w.project === project && w.role !== 'coordinator');
   return frame.child(div().text_size(20).font_semibold().child(queue ? t('JALANKAN TUGAS') : t('TUGAS BARU')))
     .when(!queue, el => el.child(field(t('PROYEK'))).child(h_flex().gap(5).flex_wrap().children(snapshot.projects.map(project => button('new-task-project-' + project.id, project.name, (_e, cx) => { view.project = project.id; view.assignedWorker = ''; cx.notify(); }, view.project === project.id)))))
     .when(queue, el => el.child(div().text_size(12).child(task?.title || t('Tugas tidak ditemukan'))))
@@ -150,6 +143,6 @@ export function extraForm(view, cx) {
     .when(!queue, el => el.child(field(t('PRIORITAS'))).child(h_flex().gap(5).children(['normal', 'today', 'urgent'].map(value => button('priority-' + value, value.toUpperCase(), (_e, cx) => { view.priority = value; cx.notify(); }, view.priority === value)))).child(field(t('JENIS'))).child(h_flex().gap(5).children(Object.entries(PHASE).map(([key, name]) => button('category-' + key, t(name), (_e, cx) => { view.category = key; cx.notify(); }, view.category === key)))))
     .child(div().flex_1())
     .when(Boolean(view.error), el => el.child(div().text_size(10).text_color(C.orange).child(t(view.error))))
-    .child(h_flex().justify_end().gap(6).child(button('task-form-cancel', t('BATAL'), () => closeOverlay(p.overlay)))
+    .child(h_flex().justify_end().gap(6).child(button('task-form-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
       .child(button('task-form-save', view.busy ? t('MEMPROSES…') : queue ? t('MASUKKAN ANTREAN') : t('SIMPAN DI BACKLOG'), (_e, cx) => view.action(cx, queue ? 'task-queue' : 'task-create', queue ? { task: p.task, worker: view.assignedWorker || task?.worker } : { project: view.project, title: view.name.value(), description: view.task.value(), worker: view.assignedWorker || undefined, priority: view.priority, category: view.category }, true), true)));
 }

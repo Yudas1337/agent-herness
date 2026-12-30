@@ -103,7 +103,11 @@ test('restart refuses a live agent and only starts a verified idle PowerShell', 
   foreground = 'powershell.exe';
   desk.restart({ worker: w.id });
   assert.match(calls.at(-1).at(-1), /^& '/);
-  assert.match(calls.at(-1).at(-1), /agent.mjs/); s.close();
+  assert.match(calls.at(-1).at(-1), /agent.mjs/);
+  foreground = 'zsh'; desk.restart({ worker: w.id });
+  assert.match(calls.at(-1).at(-1), /^'/); assert.doesNotMatch(calls.at(-1).at(-1), /^&/);
+  foreground = 'node'; assert.throws(() => desk.restart({ worker: w.id }), /idle shell/);
+  s.close();
 });
 
 test('offline queue cancellation persists even when native interrupt fails', () => {

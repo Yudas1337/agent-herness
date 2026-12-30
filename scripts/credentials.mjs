@@ -2,6 +2,8 @@ import { spawnSync } from 'node:child_process';
 import { mkdirSync, readFileSync, writeFileSync, renameSync, unlinkSync, realpathSync } from 'node:fs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
+import { protectMacSecret, unprotectMacSecret } from './macos-secrets.mjs';
+import { pathKey } from './platform.mjs';
 
 export function normalizeHost(host) {
   if (typeof host !== 'string' || !host || /[\s/@?#\\]/.test(host)) throw Error('Isi hostname saja, misalnya github.com atau gitlab.perusahaan.id');
@@ -20,26 +22,55 @@ function dpapi(value, decrypt) {
   if (r.status !== 0 || !r.stdout.trim()) throw Error('Penyimpanan kredensial Windows tidak dapat diakses. Buka dashboard dari akun Windows pemilik koneksi.');
   return decrypt ? Buffer.from(r.stdout.trim(), 'base64').toString('utf8') : r.stdout.trim();
 }
+export const protectSecret = value => {
+  if (process.platform === 'darwin') return protectMacSecret(value);
+  if (process.platform !== 'win32') throw Error('Secure credentials require Windows DPAPI or macOS Keychain');
+  return dpapi(value, false);
+};
+export const unprotectSecret = value => {
+  if (process.platform === 'darwin') return unprotectMacSecret(value);
+  if (process.platform !== 'win32' || String(value).startsWith('keychain-v1:')) throw Error('Re-enter this credential on the current operating system');
+  return dpapi(value, true);
+};
+export function normalizeProfile(value = 'default') {
+  if (typeof value !== 'string' || !/^[a-z0-9][a-z0-9._-]{0,63}$/i.test(value.trim())) throw Error('Use an account profile name with letters, numbers, dots, dashes or underscores');
+  return value.trim().toLowerCase();
+}
 export class Credentials {
-  constructor(file, crypto = {}) { this.file = file; this.protect = crypto.protect || (v => dpapi(v, false)); this.unprotect = crypto.unprotect || (v => dpapi(v, true)); }
+  constructor(file, crypto = {}) { this.file = file; this.protect = crypto.protect || protectSecret; this.unprotect = crypto.unprotect || unprotectSecret; }
   read() { try { return JSON.parse(readFileSync(this.file, 'utf8')); } catch (e) { if (e.code === 'ENOENT') return {}; throw Error('Konfigurasi koneksi tidak bisa dibaca'); } }
-  list() { return Object.entries(this.read()).map(([host, row]) => ({ host, provider: row.provider, configured: true })); }
-  get(host) { const row = this.read()[normalizeHost(host)]; return row ? { provider: row.provider, token: this.unprotect(row.protected) } : null; }
+  list() { return Object.entries(this.read()).map(([key, row]) => ({ host: row.host || key.split('#')[0], profile: row.profile || 'default', provider: row.provider, authType: row.authType || 'pat', username: row.username || '', configured: true })); }
+  get(host, profile) {
+    host = normalizeHost(host); const explicit = profile !== undefined;
+    profile = normalizeProfile(profile);
+    const row = this.read()[host + (profile === 'default' ? '' : '#' + profile)];
+    if (!row && (explicit || this.list().some(item => item.host === host))) throw Error('Select a saved account profile for this repository and host');
+    return row ? { provider: row.provider, authType: row.authType || 'pat', username: row.username || '', [row.authType === 'password' ? 'password' : 'token']: this.unprotect(row.protected) } : null;
+  }
   save(p) {
     const host = normalizeHost(p.host);
     if (host === 'github.com' && p.provider !== 'github' || host === 'gitlab.com' && p.provider !== 'gitlab') throw Error('Provider tidak cocok dengan host yang dipilih');
     if (!['github', 'gitlab'].includes(p.provider)) throw Error('Provider tidak valid');
-    validateToken(p.token);
-    const values = this.read(); values[host] = { provider: p.provider, protected: this.protect(p.token) };
+    const authType = p.authType || 'pat';
+    if (!['pat', 'password'].includes(authType) || authType === 'password' && p.provider !== 'gitlab') throw Error('Password authentication is available only for GitLab HTTPS. GitHub requires a token.');
+    const username = typeof p.username === 'string' ? p.username.trim() : '';
+    if (username.length > 200 || /[:\r\n\0]/.test(username) || authType === 'password' && !username) throw Error('Enter a valid username without colons or line breaks');
+    let secret = p.token;
+    if (authType === 'password') {
+      secret = p.password;
+      if (typeof secret !== 'string' || !secret || secret.length > 16000 || /[\r\n\0]/.test(secret)) throw Error('Invalid password');
+    } else validateToken(secret);
+    const profile = normalizeProfile(p.profile);
+    const values = this.read(); values[host + (profile === 'default' ? '' : '#' + profile)] = { host, profile, provider: p.provider, authType, username, protected: this.protect(secret) };
     mkdirSync(path.dirname(this.file), { recursive: true });
     const temporary = this.file + '.' + randomUUID() + '.tmp';
     writeFileSync(temporary, JSON.stringify(values), { mode: 0o600 }); renameSync(temporary, this.file);
-    return { host, provider: p.provider, configured: true };
+    return { host, profile, provider: p.provider, authType, username, configured: true };
   }
 }
 function connectionFile(file, directory) {
   const target = path.resolve(file);
-  if (path.dirname(target).toLowerCase() !== path.resolve(directory).toLowerCase() || !/^pending-connection-[a-zA-Z0-9-]+\.json$/.test(path.basename(target))) throw Error('File koneksi sementara tidak valid');
+  if (pathKey(path.dirname(target)) !== pathKey(directory) || !/^pending-connection-[a-zA-Z0-9-]+\.json$/.test(path.basename(target))) throw Error('File koneksi sementara tidak valid');
   return target;
 }
 export function discardConnectionFile(file, directory) {
@@ -49,13 +80,14 @@ export function discardConnectionFile(file, directory) {
 }
 export function consumeConnectionFile(file, directory, consume) {
   const target = connectionFile(file, directory);
-  if (realpathSync(target).toLowerCase() !== target.toLowerCase()) throw Error('File koneksi tidak boleh berupa tautan');
+  if (pathKey(realpathSync(target)) !== pathKey(target)) throw Error('File koneksi tidak boleh berupa tautan');
   let raw;
   try { raw = readFileSync(target, 'utf8'); } finally { unlinkSync(target); }
   return consume(JSON.parse(raw));
 }
 export function resolveAuth(remote, credentials, env = process.env, runCli = spawnSync) {
-  const saved = credentials.get(remote.host);
+  const saved = credentials.get(remote.host, remote.profile);
+  if (saved?.authType === 'password') throw Error('This profile uses a GitLab HTTPS password. PR/Issue API sync requires a PAT profile; no password was sent to the API.');
   if (saved) return { ...saved, token: validateToken(saved.token), source: 'saved' };
   const boundHost = (value, fallback) => {
     if (!value) return fallback;

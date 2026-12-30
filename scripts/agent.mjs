@@ -1,25 +1,37 @@
 import { spawn } from 'node:child_process';
 import { environment, runtimeConfig } from './environment.mjs';
+import { createGeminiBridge } from './gemini-bridge.mjs';
 import { providerCommand } from './providers.mjs';
 import { instructions } from './workflow.mjs';
-import { mkdirSync, writeFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { providerColorEnvironment } from '../config/mods/desk/provider-colors.js';
 import path from 'node:path';
 import { root } from './environment.mjs';
 const [provider, role, workerId] = process.argv.slice(2);
-if (!['claude', 'codex'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
+if (!['claude', 'codex', 'gemini'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
 const prompt = instructions(role, workerId);
 const providerLaunch = providerCommand(provider, runtimeConfig());
 const executable = providerLaunch.command;
 const settings = path.join(root, 'data', 'statusline-' + workerId + '.json');
 if (provider === 'claude') {
   mkdirSync(path.dirname(settings), { recursive: true });
-  const quote = value => '"' + value.replaceAll('\\', '/') + '"';
+  const quote = value => process.platform === 'win32' ? '"' + value.replaceAll('\\', '/') + '"' : "'" + value.replaceAll("'", "'\\''") + "'";
   writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: [process.execPath, path.join(root, 'scripts', 'statusline.mjs'), workerId].map(quote).join(' ') } }));
 }
+let colorSettings = {};
+try { colorSettings = JSON.parse(readFileSync(path.join(root, 'config', 'data', 'provider-colors.json'), 'utf8')); }
+catch (error) { if (error.code !== 'ENOENT') throw Error('Provider color settings could not be read'); }
+const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(root, 'data', 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs') }) : null;
 const args = provider === 'claude'
   ? [...providerLaunch.args, '--append-system-prompt', prompt, '--settings', settings]
+  : provider === 'gemini' ? [...providerLaunch.args, '--approval-mode', 'default', '--prompt-interactive', prompt]
   : [...providerLaunch.args, '--no-daemon', '-s', 'workspace-write', '-a', 'on-request', '-c', `developer_instructions=${JSON.stringify(prompt)}`];
-const child = spawn(executable, args, { env: environment(), stdio: 'inherit', windowsHide: true });
-child.on('error', error => { console.error('Agent gagal dimulai:', error.message); process.exitCode = 1; });
-child.on('exit', code => { process.exitCode = code ?? 1; });
+const colorEnvironment = providerColorEnvironment(provider, colorSettings);
+const childEnvironment = { ...environment(), ...colorEnvironment, ...bridge?.env };
+if (colorEnvironment.FORCE_COLOR) delete childEnvironment.NO_COLOR;
+const child = spawn(executable, args, { env: childEnvironment, stdio: 'inherit', windowsHide: true });
+bridge?.starting();
+if (bridge && !bridge.autoReady) console.log('Agent Desk: custom AfterAgent validation or disabled hooks detected. Use the Gemini terminal directly; automatic queue delivery and idle archival are disabled for this session.');
+child.on('error', error => { bridge?.close(); console.error('Agent gagal dimulai:', error.message); process.exitCode = 1; });
+child.on('exit', code => { bridge?.close(); process.exitCode = code ?? 1; });
 for (const signal of ['SIGINT', 'SIGTERM']) process.on(signal, () => { child.kill(signal); });

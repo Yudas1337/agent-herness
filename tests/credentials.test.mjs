@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mkdtempSync, readFileSync, writeFileSync, existsSync } from 'node:fs';
+import { mkdtempSync, readFileSync, writeFileSync, existsSync, realpathSync } from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { Credentials, consumeConnectionFile, discardConnectionFile, resolveAuth } from '../scripts/credentials.mjs';
@@ -35,7 +35,7 @@ test('environment auth respects explicit enterprise/GitLab host binding and scru
 });
 
 test('temporary connection secrets are deleted after consumption, even on failed validation', () => {
-  const dir = mkdtempSync(path.join(os.tmpdir(), 'desk-stage-'));
+  const dir = realpathSync(mkdtempSync(path.join(os.tmpdir(), 'desk-stage-')));
   const file = path.join(dir, 'pending-connection-123.json');
   writeFileSync(file, JSON.stringify({ token: 'fixture-secret' }));
   assert.throws(() => consumeConnectionFile(file, dir, () => { throw Error('bad connection'); }));
@@ -61,4 +61,24 @@ test('GitLab reuses its supported auth status command and never returns raw diag
 test('invalid environment header tokens fail without including the token in the error', () => {
   const secret = 'fixture-secret\nbad-header';
   assert.throws(() => resolveAuth({ host: 'github.com', provider: 'github' }, { get: () => null }, { GH_TOKEN: secret }), error => /tidak valid/.test(error.message) && !error.message.includes('fixture-secret'));
+});
+
+test('multiple accounts on the same host remain separate and a missing explicit profile never falls back', () => {
+ const file=path.join(mkdtempSync(path.join(os.tmpdir(),'desk-profiles-')),'keys.json');
+ const c=new Credentials(file,{protect:v=>Buffer.from(v).toString('base64'),unprotect:v=>Buffer.from(v,'base64').toString('utf8')});
+ c.save({host:'gitlab.com',provider:'gitlab',profile:'personal',token:'fixture-personal'});
+ c.save({host:'gitlab.com',provider:'gitlab',profile:'work',token:'fixture-work'});
+ assert.equal(c.get('gitlab.com','personal').token,'fixture-personal');assert.equal(c.get('gitlab.com','work').token,'fixture-work');
+ assert.throws(()=>c.get('gitlab.com'),/profile/);assert.throws(()=>c.get('other.invalid','work'),/profile/);
+ let called=false;assert.throws(()=>resolveAuth({host:'gitlab.com',provider:'gitlab',profile:'missing'},c,{GITLAB_TOKEN:'wrong-fallback'},()=>{called=true}),/profile/);assert.equal(called,false);
+ c.save({host:'gitlab.com',provider:'gitlab',token:'fixture-default'});assert.equal(c.get('gitlab.com').token,'fixture-default');assert.equal(c.list().length,3);
+ assert.doesNotMatch(JSON.stringify(c.list()),/fixture-|protected/);assert.doesNotMatch(readFileSync(file,'utf8'),/fixture-/);
+});
+
+test('GitLab password profiles are encrypted and cannot be sent as API tokens or used with GitHub', () => {
+ const file=path.join(mkdtempSync(path.join(os.tmpdir(),'desk-password-profile-')),'keys.json');const c=new Credentials(file,{protect:v=>Buffer.from(v).toString('base64'),unprotect:v=>Buffer.from(v,'base64').toString('utf8')});
+ const input={host:'gitlab.example.invalid',profile:'work',provider:'gitlab',authType:'password',username:'fixture-user',password:'fixture-password-only'};c.save(input);
+ assert.equal(c.get(input.host,'work').password,input.password);assert.equal(c.get(input.host,'work').token,undefined);assert.doesNotMatch(readFileSync(file,'utf8'),/fixture-password-only/);assert.doesNotMatch(JSON.stringify(c.list()),/fixture-password-only|protected/);
+ assert.throws(()=>resolveAuth({host:input.host,provider:'gitlab',profile:'work'},c,{GITLAB_TOKEN:'wrong-account-fallback'}),/requires a PAT/);
+ assert.throws(()=>c.save({...input,host:'github.com',provider:'github'}),/GitHub requires/);assert.throws(()=>c.save({...input,username:''}),/username/);
 });

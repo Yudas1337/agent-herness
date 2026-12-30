@@ -29,8 +29,8 @@ test('installer verifies bytes and rejects archives that escape their destinatio
 test('provider discovery supports native and npm installs without machine-specific user names', () => {
   const profile = mkdtempSync(path.join(os.tmpdir(), 'desk provider '));
   const native = path.join(profile, '.local', 'bin'); mkdirSync(native, { recursive: true });
-  writeFileSync(path.join(native, 'claude.exe'), 'fixture');
-  assert.equal(providerCommand('claude', { ownerProfile: profile }).command, path.join(native, 'claude.exe'));
+  writeFileSync(path.join(native, process.platform === 'win32' ? 'claude.exe' : 'claude'), 'fixture');
+  assert.equal(providerCommand('claude', { ownerProfile: profile }).command, path.join(native, process.platform === 'win32' ? 'claude.exe' : 'claude'));
   const npm = path.join(profile, 'AppData', 'Roaming', 'npm', 'node_modules', '@openai', 'codex', 'bin'); mkdirSync(npm, { recursive: true });
   writeFileSync(path.join(npm, 'codex.js'), '// fixture');
   assert.deepEqual(providerCommand('codex', { ownerProfile: profile }), { command: process.execPath, args: [path.join(npm, 'codex.js')] });

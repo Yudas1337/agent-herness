@@ -6,7 +6,12 @@ const text = (v, max = 12000) => { if (typeof v !== 'string' || !v.trim() || v.l
 export class Tracker {
   constructor(store) { this.store = store; }
   createTask(p) {
-    this.store.get('projects', p.project);
+    const project = this.store.get('projects', p.project);
+    if (project.archived || project.removing) throw Error('Repository is archived or closing');
+    if (p.worker) {
+      const worker = this.store.get('workers', p.worker);
+      if (worker.archived || worker.archiving) throw Error('Worker is archived or closing');
+    }
     if (p.worker && this.store.get('workers', p.worker).project !== p.project) throw Error('Worker harus berada di proyek yang sama');
     if (p.priority && !priorities.has(p.priority)) throw Error('Prioritas tidak valid');
     if (p.category && !phases.has(p.category)) throw Error('Kategori tidak valid');
@@ -26,8 +31,8 @@ export class Tracker {
     return this.store.update('workers', worker, patch);
   }
   worker(p) {
-    const worker = this.store.get('workers', p.worker);
+    const worker = this.store.list('workers').find(worker => worker.id === p.worker) || this.store.get('sessionHistory', p.worker);
     const git = args => { try { return execFileSync('git', ['-C', worker.cwd, ...args], { encoding: 'utf8', timeout: 10000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch { return null; } };
-    return { worker, history: this.store.history({ worker: worker.id }), tasks: this.store.list('tasks').filter(t => t.worker === worker.id), decisions: this.store.list('decisions').filter(q => q.to === worker.terminal || q.proposal?.worker === worker.id), git: worker.cwd ? { branch: git(['branch', '--show-current']), head: git(['rev-parse', '--short', 'HEAD']), status: git(['status', '--short']), diff: git(['diff', '--stat']), commits: git(['log', '-5', '--format=%h %s']) } : null };
+    return { worker, history: this.store.history({ worker: worker.id }), tasks: this.store.list('tasks').filter(t => t.worker === worker.id), decisions: this.store.list('decisions').filter(q => (worker.historyTerminal || worker.terminal) && q.to === (worker.historyTerminal || worker.terminal) || q.proposal?.worker === worker.id), git: worker.cwd ? { branch: git(['branch', '--show-current']), head: git(['rev-parse', '--short', 'HEAD']), status: git(['status', '--short']), diff: git(['diff', '--stat']), commits: git(['log', '-5', '--format=%h %s']) } : null };
   }
 }

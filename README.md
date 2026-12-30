@@ -1,9 +1,10 @@
 # Agent Herness
 
-**One native workspace for directing Claude Code and Codex.**
+**One native workspace for directing Claude Code, Codex, and Gemini CLI.**
 
 [![Tests](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml/badge.svg)](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml)
 ![Windows x64](https://img.shields.io/badge/platform-Windows_x64-0078D4)
+![macOS Apple Silicon](https://img.shields.io/badge/platform-macOS_Apple_Silicon-555555)
 ![Node 24+](https://img.shields.io/badge/Node.js-24%2B-43853D)
 [![Apache 2.0](https://img.shields.io/badge/license-Apache_2.0-blue)](LICENSE)
 
@@ -22,17 +23,21 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Issue** | Read issues from both providers, including configured enterprise hosts. |
 | **Kanban** | Backlog → Ready → In progress → Review → Done, with task scope, priority, category, and assignment. |
 | **Summary** | 7/14/30-day charts for tasks, worker sessions, inbox activity, categories, status changes, and available cost metadata. |
-| **Files / Changes** | Native file browsing and diffs for the selected session/worktree. |
+| **Files / Changes** | Native file browser, diff, per-file stage/unstage, staged-only commit, fetch, and non-force push for a selected repository/worktree. |
+| **Jira** | Jira Cloud connections, JQL search/import, linked-ticket auto-sync, and explicit workflow transitions from Kanban. |
 | **Worker** | Summary, Details, and History: public reports, branch, HEAD, Git changes, tasks, and recorded events. |
 | **Themes** | 20 light/dark palettes for the dashboard and terminal, saved between sessions. |
 | **EN / ID** | English by default, with a persistent Bahasa Indonesia option. |
 | **Sidebar groups** | Organize repositories under names such as Airpay, with collapsible groups and each repository's own workers. |
+| **Grouped toolbar** | Work, Code, and Integrations menus with vector icons; Appearance and Settings open compact popups. |
+| **Browser** | Save a localhost preview URL per project and open it in your system browser. |
+| **Account profiles** | Multiple GitHub/GitLab credentials on the same host, bound separately to each repository. |
 
 Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
 ## Quick start
 
-Requirements: **Windows x64**, **Node.js 24+**, **Git for Windows**, and Claude Code and/or Codex CLI installed and able to log in from a normal Windows terminal.
+Requirements: **Windows x64** or **macOS Apple Silicon**, **Node.js 24+**, **Git**, and at least one supported agent CLI installed and authenticated from your normal desktop terminal.
 
 ```powershell
 git clone https://github.com/Yudas1337/agent-herness.git
@@ -41,12 +46,16 @@ node scripts/install.mjs
 npm start
 ```
 
-After setup, you can also double-click **Buka Agent Desk.cmd** in Windows Explorer. Use the normal Windows account that owns your provider login.
+After setup on Windows, open **Agent Desk.lnk** for the launcher with an icon, or **Agent Desk.cmd**. Use the desktop account that owns your provider login.
+
+On **macOS Apple Silicon**, run the same setup commands in Terminal. Setup creates **Agent Desk.app** with the upstream Herdr icon; **Agent Desk.command** and `npm start` are alternatives. Node must remain installed at its setup location; rerun setup after moving Node. Use a fresh clone and reinstall the runtime on each OS; do not copy runtime binaries, local databases, worktrees or encrypted credentials from Windows. Re-add repositories and re-enter credentials on the Mac.
+
+The upstream packaged app supports Apple Silicon; Intel Mac builds require an upstream source build and are outside this installer. Mac runtime archive checksums and archive layout were inspected on Windows. Native Mac launch, Keychain prompts, blur and live provider behavior still require a real Mac check. CI is configured for Windows and macOS, but these local changes have not been pushed.
 
 Setup downloads official Herdr app/core binaries, verifies their SHA-256 against official release manifests, creates local configuration, and prepares a starter control-room repository. Setup does not start a model. Binaries, local data, worktrees, and credentials are excluded from Git. Check runtime file readiness with `node scripts/install.mjs --check`.
 
-1. Select **+ Project** and a local Git repository with at least one commit.
-2. Select **+ Worker** for Claude or Codex. For a coordinator, use the board button or **Agent Desk: Add coordinator** in the command palette.
+1. Open **+ → Project** and select a local Git repository with at least one commit.
+2. Open **+ → Agent** for Claude, Codex, or Gemini CLI. For a coordinator, select the Coordinator role in the same form or **Agent Desk: Add coordinator** in the command palette.
 3. Read and answer trust/login prompts directly in the provider terminal.
 4. Enter work in the terminal, or create a **Kanban** task, choose **Select worker & run**, and assign a worker.
 5. Select a worker to inspect its progress, Git details, and history. Review proposals in **Inbox**.
@@ -75,6 +84,11 @@ Airpay
 3. Use **⋯** on a group to rename it or change its members.
 4. Use **⋯** beside a repository to move it to another group or choose **Ungrouped**.
 
+You can also drag a repository name onto a group header, including a collapsed
+group. The destination highlights during the drag. Drop onto **Ungrouped** to
+remove membership. These gestures update the same persistent grouping metadata;
+they do not move folders, export file paths, or interrupt agent sessions.
+
 ![Airpay sidebar group with separate repository workers](docs/screenshots/groups.png)
 
 Groups organize the sidebar. Repository locations, worktrees, worker assignments,
@@ -84,9 +98,132 @@ ungroups its repositories and preserves their workers and tasks. Existing
 projects remain available without creating a group, and repositories are still
 added individually rather than discovered by scanning a root folder.
 
+## Dark and light mode
+
+Open the palette icon (**Appearance**) in the top bar and select **Dark** or **Light**. Each mode restores its last selected palette; first use defaults to Charcoal Lime or Paper. **All themes** opens the 20-palette picker.
+
+**Appearance → Transparency** provides a draggable 0–40% slider, with an optional native window blur. The value updates while dragging and saves when released. Preferences persist, and transparent colors follow the chosen light/dark palette. Blur depends on the operating system and desktop configuration. **Opaque** restores the original managed layout colors without replacing pane sizes or unrelated preferences.
+
+**Codex: Follow terminal colors** uses Codex's ANSI-16 rendering path for new sessions, so its prompt can inherit the terminal palette rather than retaining an RGB fill after a light/dark change. **Native colors** restores provider defaults. Existing sessions need reopening; the dashboard does not interrupt an active conversation. Codex's `/theme` controls syntax highlighting rather than all composer colors. See the [upstream composer issue](https://github.com/openai/codex/issues/51640).
+
+![Grouped toolbar and provider icons using demo sessions](docs/screenshots/toolbar.png)
+
+## Browser preview
+
+Start your project's dev server in its terminal, then open **Browser**. Select the repository, enter a URL such as `http://localhost:5173`, and **Open preview**. The URL is saved per repository. Supported hosts are localhost, 127.0.0.1, and ::1 over HTTP(S). This opens your system browser; it does not embed a browser or automatically install dependencies and run a server.
+
+![Native transparency slider with demo data](docs/screenshots/transparency-slider.png)
+
+## Gemini CLI
+
+Install and authenticate the official [Gemini CLI](https://geminicli.com/docs/get-started/installation/), then select **Gemini CLI** when creating a worker or coordinator. The launcher detects the official npm installation or accepts `providers.gemini` in local runtime configuration.
+
+Gemini runs interactively with its default approval mode. A per-session adapter translates lifecycle hooks into Herdr status reports; only event names cross the local pipe. It does not read or store hook prompts, model responses, tool arguments, or transcripts. Existing system policies, defaults, and hooks are preserved; temporary adapter settings are removed on normal exit.
+
+If other `AfterAgent` validation hooks or disabled hooks are configured, the adapter conservatively disables automatic idle readiness. Use the Gemini terminal directly in that case. This avoids dispatching queued work or closing a session while another hook is still validating or retrying. See the [official hook reference](https://geminicli.com/docs/hooks/reference/). Live Gemini authentication and model execution require verification from your normal Windows session.
+
+## Close sessions and share context
+
+Click **Close & archive** directly on a worker card, or in the Worker panel.
+Active or queued tasks, busy/permission-blocked agents, and live child sessions
+must be stopped or finished first. Closing ends the registered agent program and
+removes its card from Explorer; worktrees, commits, tasks, and public reports
+remain. Native terminal history may remain visible. Open **Archived sessions**
+to inspect archived reports. This does not delete repository files.
+
+Archived entries show creation and archive timestamps in Jakarta time, with
+inclusive From/To date filters and All/7-day/30-day shortcuts. Unknown archive
+dates appear only in the unfiltered list.
+
+**Delete permanently** opens three independent choices, all checked initially:
+the session/native terminal history, public reports/tasks/application history,
+and the managed worktree folder. Type the highlighted session name to confirm.
+Uncheck anything you want to retain. Deleting a session while keeping public
+history leaves a minimal **History only** entry for browsing that retained data.
+
+Folder removal uses Git's worktree command for the original managed directory;
+it cannot delete a primary repository or an arbitrary path. Uncommitted changes
+need a separate explicit discard selection. The confirmation fingerprint includes
+tracked/index/untracked content, and changed work requires another review.
+Ignored files are included when the folder is removed. Very large uncommitted
+content, redirected directories, nested repositories, and worktree locks can
+require manual review. If one external removal succeeds before another fails,
+the archive remains available to inspect and retry. No source-account connection
+or remote Git repository is deleted by this action.
+
+A close interrupted by a crashed CLI can be retried: an abandoned process claim
+is reclaimed only after its owner is gone, then the exact terminal is inspected
+again before closure.
+
+**Copy handoff** copies public reports, recorded task summaries, branch, HEAD,
+and the worktree path. Paste it into a Claude, Codex, or Gemini session, including one
+using a different provider. Private conversations and reasoning are not included.
+Separate worktrees do not share uncommitted edits; use the referenced paths and
+reviewed commits when transferring work.
+
+To remove a repository, use its **⋯ → Remove repository from Explorer**, then confirm **Remove from Explorer**. Its idle sessions are archived; folders, commits, worktrees, and history remain. Busy agents or active tasks block removal. If a later session cannot close, the repository remains visible and the result identifies that some earlier sessions were archived. Add the same folder again to restore the repository entry.
+
+**Ruang kendali** is the optional starter control-room repository created during setup. It is removable through the same menu. Re-running setup does not restore a deliberately removed starter entry.
+
+## Source control
+
+1. Open **Changes** and select a registered repository or an active worker worktree.
+2. Click a file to inspect its diff, then **+ Stage** or **Unstage** individual files.
+3. Enter a commit message and choose **Commit staged**. Unstaged changes remain outside the commit.
+4. Select a remote and **Fetch** or **Push**. Push shows its destination branch and never forces history.
+
+Refresh after changing branches, staged content, HEAD, or remote configuration
+outside the app; stale actions are rejected. Git hooks and repository identity
+settings still apply. Detached HEADs cannot be committed or pushed here.
+
+**PAT / Connections** saves a host-bound GitHub/GitLab token protected with
+Windows DPAPI or macOS login Keychain-backed encryption. HTTPS fetch/push reuses that token through the child Git process
+environment; it is not embedded in the remote URL or command arguments. Existing
+SSH/Git authentication remains available when no matching saved token exists.
+For writes, GitHub needs repository Contents write access (or the appropriate
+classic repo scope); GitLab needs write_repository. PR/issue sync also needs
+its read API permissions. Multiple push URLs and mirror remotes are refused.
+
+![Native source control with demo staged and unstaged files](docs/screenshots/source-control.png)
+
+## Jira Cloud
+
+Open **Integrations > Jira > + Connection** and enter the site URL and project key. Choose:
+
+- **API token**: your Atlassian account email and API token. For a scoped token,
+  provide the Jira Cloud ID to use the official API gateway.
+- **OAuth**: your Atlassian OAuth application client ID and client secret, then
+  save and choose **Authorize**. Configure the callback as
+  `http://127.0.0.1:38149/jira/callback` in the developer console, with
+  read:jira-work, write:jira-work, and offline_access scopes. Complete consent
+  in the browser. The returned site must match the configured site.
+
+Credentials and OAuth refresh tokens use Windows DPAPI or macOS login Keychain-backed encryption.
+Tokens and client secrets belong in the app's masked fields, never in chat or Git.
+
+Search with JQL, select tickets and a local repository, then **Import**. Import is
+idempotent for each site/ticket/local repository and creates backlog tasks without
+starting an agent. Search is bounded to 300 tickets and reports partial results.
+Linked tickets auto-sync at the configured interval (minimum 60 seconds, default
+300) while the dashboard monitor is running. Only already-linked tickets sync;
+auto-sync does not discover or run new tasks. Manually chosen local stages are
+preserved when remote metadata refreshes.
+
+In Kanban, choose **Jira status**, select an available workflow transition, and
+apply it explicitly. Transitions requiring additional fields are disabled; finish
+those in Jira. Moving a local Kanban card does not send a remote status change.
+If a successful write cannot be refreshed, the app reports it and requires a
+refresh before another transition. Jira Server/Data Center is not supported.
+
+![Jira search and import with demo tickets](docs/screenshots/jira.png)
+
+Account connectivity, Windows DPAPI, and interactive OAuth must be verified with
+your configured account from your normal desktop session. Automated checks use
+HTTP fixtures; screenshots do not represent a connected Jira account.
+
 ## Interface language
 
-**English is the default.** Click **EN** or **ID** in the top bar to switch between English and Bahasa Indonesia. The choice is saved in Herdr's local shared state and survives reopening the application. The command palette also provides both language choices.
+**English is the default.** Open the settings icon and select **English** or **Indonesia** under **Language**. The choice is saved in Herdr's local shared state and survives reopening the application. The command palette also provides both language choices.
 
 Dashboard navigation, controls, task status labels, forms, charts, help, and dates follow the selected language. Project names, task descriptions, worker reports, code, and provider output retain their original text. Herdr's upstream panels and provider terminals keep their own language settings. This README is maintained in English.
 
@@ -119,15 +256,37 @@ Click **Themes**, or search for **Agent Desk: Choose theme** in the command pale
 
 </details>
 
+## Multiple GitHub and GitLab accounts
+
+Open **Integrations > Account connections**, select a repository, then save a
+named profile such as **personal** or **work**. Profiles on the same host remain
+separate. Select an existing saved profile to bind it to the chosen repository;
+workers inherit that repository's selection. A missing explicitly selected
+profile never silently falls back to another token or CLI account.
+
+- **PAT** works with GitHub and GitLab, including custom enterprise hosts. Use
+  the hostname only, without a scheme, path, or sign-in URL.
+- **Username + password** is available for GitLab HTTPS Git operations when the
+  server permits it. GitHub requires token-based Git authentication. GitLab
+  accounts using 2FA/SAML or servers disabling password Git authentication need
+  a PAT. PR/Issue API sync always requires a PAT profile; password credentials
+  are never sent as API tokens. See [GitLab authentication requirements](https://docs.gitlab.com/user/profile/account/two_factor_authentication/).
+
+Secrets use Windows DPAPI CurrentUser or macOS login Keychain-backed encryption and remain in ignored local data. Updating the same
+host/profile replaces only that profile's secret. PAT/password selection applies
+to HTTPS remotes; explicitly bound credentials on SSH remotes are rejected with
+an instruction to switch to HTTPS. Git commit author name/email remain the
+repository's own Git configuration and are separate from authentication.
+
 ## GitHub and GitLab
 
 Add a project with an `origin` remote, open **PR** or **Issue**, select the project, and **Refresh**. Public repositories can be read without a token. For private repositories, use one of these:
 
 - An existing `gh` login for GitHub or `glab` login for GitLab.
-- **Account connections**: enter the provider, host, and a read token. Tokens are encrypted with **Windows DPAPI CurrentUser**, bound to the owning Windows account.
+- **Account connections**: enter the provider, host, and a token with the required permissions. Tokens are encrypted with **Windows DPAPI CurrentUser** or **AES-GCM using a key stored in the macOS login Keychain**, bound to the owning desktop account.
 - Host-bound environment tokens. `GH_TOKEN`/`GITHUB_TOKEN` default to `github.com`; `GH_HOST`/`GITHUB_HOST` bind them to another host. Enterprise tokens `GH_ENTERPRISE_TOKEN`/`GITHUB_ENTERPRISE_TOKEN` require an explicit host binding. `GITLAB_TOKEN`/`GLAB_TOKEN` default to `gitlab.com`, or the host in `GITLAB_HOST`.
 
-GitHub needs read access to the repository, pull requests, and issues appropriate to the token type; GitLab needs `read_api`. Keep tokens out of source code and command lines. Configure connections again when moving to another machine or Windows account.
+GitHub needs read access to the repository, pull requests, and issues appropriate to the token type; GitLab needs `read_api`. Keep tokens out of source code and command lines. Configure connections again when moving to another machine, OS or desktop account.
 
 Remote integrations use GET requests. Each refresh loads at most 300 items per type per repository and labels partial results. If the API fails, the previous cache remains visible with a stale marker. Enterprise APIs at a host's root are supported; installations under a custom subpath need an API-base adjustment. The dashboard does not automatically push, merge, close issues, or deploy.
 
@@ -171,16 +330,16 @@ docs/                         Verification and screenshots
 
 | Local path — excluded from Git | Contents |
 | --- | --- |
-| `config-base/runtime.json` | Windows profile and provider command overrides; see `runtime.example.json`. |
+| `config-base/runtime.json` | Desktop profile and provider command overrides; see `runtime.example.json`. |
 | `config/shared.json` | Local UI state, including the selected interface language. |
 | `data/desk.sqlite` | Projects, workers, tasks, decisions, events, and usage metadata. |
-| `data/connections.json` | DPAPI-protected tokens. |
+| `data/connections.json` | OS-protected account credentials. |
 | `data/herdr-core/agent-desk/` | Native terminal state and history. |
 | `worktrees/` | Worker checkouts; preserve unfinished work. |
 | `runtime/`, `downloads/` | Official binaries and release archives. |
 | `control-room/` | Local starter repository. |
 
-Common native/npm provider installations are detected automatically. For another location, set `providers.claude` or `providers.codex` in local runtime configuration: `{ "command": "C:\\path\\provider.exe", "args": [] }`.
+Common native/npm provider installations are detected automatically. For another location, set `providers.claude`, `providers.codex`, or `providers.gemini` in local runtime configuration: `{ "command": "C:\\path\\provider.exe", "args": [] }`.
 
 Closing the window does not stop workers or the monitor. **Stop** requests an interrupt and cancels tracked queued work. A reboot stops processes; reopen the launcher, select **Start** when a session returns to a shell, and use the provider's resume feature if needed.
 
@@ -191,7 +350,7 @@ npm test
 node scripts/control.mjs app check "$PWD/config/mods/desk"
 ```
 
-Tests cover SQLite persistence, cross-connection queue claims, cancellation races, worktrees, provider status, remote parsing/pagination, credential host binding, stale caches, dates, usage baselines, setup, themes, and translations. CI runs on Windows with Node 24.
+Tests cover SQLite persistence, cross-connection queue claims, cancellation races, worktrees, provider status, remote parsing/pagination, credential host binding, stale caches, dates, usage baselines, setup, themes, and translations. CI is configured for Windows and macOS with Node 24. The Mac job has not run for these unpublished local changes.
 
 Run an isolated native UI preview without real models or projects:
 
@@ -218,3 +377,11 @@ Preview uses a separate app home, state, and core session under `.preview/`. Fix
 Initially verified binaries: Herdr app **0.1.21**, core **0.1.23**. Setup on a new machine downloads the latest official releases; later versions may require compatibility checks. Binaries are not committed. Upstream licenses and third-party notices remain in extracted runtime directories.
 
 [Herdr](https://herdr.dev/) · [Guide](https://herdr.dev/guide/) · [Herdr App](https://github.com/herdrdev/herdr-app) · [Herdr Core](https://github.com/herdrdev/herdr-core).
+
+### Gemini login succeeds in browser but fails in the terminal
+
+The browser confirms Google OAuth consent, not Gemini CLI service eligibility. Google ended Gemini CLI consumer access (free, AI Pro and Ultra) on **June 18, 2026**, directing personal accounts to Antigravity CLI. Gemini CLI remains available through supported paid API keys and enterprise licenses. See [Google's official transition announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) and [authentication documentation](https://geminicli.com/docs/get-started/authentication/). Agent Desk does not switch products or credentials automatically, and Antigravity CLI is not yet integrated.
+
+After installing a previously missing CLI, select the failed worker and use **Retry / Start** in the Worker panel. Retry checks for an idle PowerShell/zsh/bash/sh terminal and discovers the executable again, including npm package `bin` entries. If the app predates your PATH change, reopen it after stopping your active work. Retrying cannot remove an upstream account eligibility restriction.
+
+Drag a repository name onto a group header to move it, or onto **Ungrouped** to remove membership. Drag a group name onto the upper/lower half of another group header to place it before/after that group. Group order persists across app restarts. Escape cancels a drag.

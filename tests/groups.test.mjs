@@ -12,6 +12,17 @@ const fixture = () => {
   const b = store.add('projects', { name: 'auth-service', path: 'D:/services/auth-service' });
   return { file, store, groups, a, b };
 };
+
+test('group order persists after reopening, rejects stale permutations and appends new groups', () => {
+  const { file, store, groups } = fixture();
+  const a = groups.save({name:'First'}), b = groups.save({name:'Second'}), c = groups.save({name:'Third'});
+  groups.reorder({groups:[c.id,a.id,b.id]});
+  assert.deepEqual(store.snapshot().groups.map(g=>g.id),[c.id,a.id,b.id]);
+  for(const ids of [[a.id,b.id],[a.id,a.id,c.id],['missing',a.id,b.id]]) assert.throws(()=>groups.reorder({groups:ids}),/refresh/);
+  const d=groups.save({name:'Fourth'});store.close();
+  const reopened=new DeskStore(file);
+  try {assert.deepEqual(reopened.snapshot().groups.map(g=>g.id),[c.id,a.id,b.id,d.id]);}finally{reopened.close();}
+});
 test('named groups persist across restarts without changing repositories, workers or tasks', () => {
   const { file, store, groups, a, b } = fixture();
   const worker = store.add('workers', { name: 'Backend', project: a.id, cwd: 'C:/worktrees/backend', terminal: 't1' });

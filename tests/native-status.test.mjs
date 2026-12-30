@@ -11,6 +11,7 @@ test('real hc status objects and our known Node wrapper are recognized', () => {
   assert.equal(nativeStatus(native('blocked')), 'blocked');
   assert.equal(nativeStatus(native('idle')), 'idle');
   assert.equal(isProvider(native('idle')), true);
+  const mac = native('idle'); mac.foreground.name = 'node'; assert.equal(isProvider(mac), true);
   const unknown = native('idle'); unknown.foreground.argv[1] = 'C:/other/agent.mjs';
   assert.equal(isProvider(unknown), false);
   const shell = native('idle'); shell.foreground.name = 'powershell.exe';

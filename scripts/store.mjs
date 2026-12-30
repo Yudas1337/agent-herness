@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos', 'groups']);
+const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos', 'groups', 'jiraSites', 'jiraIssues', 'sessionHistory']);
 const tracked = new Set(['workers', 'tasks', 'decisions']);
 const publicFields = ['name', 'provider', 'role', 'status', 'observed', 'title', 'phase', 'next', 'report', 'summary', 'priority', 'category', 'stage', 'question', 'answer', 'error'];
 
@@ -46,6 +46,7 @@ export class DeskStore {
     return JSON.parse(row.data);
   }
   list(table) { return this.db.prepare(`SELECT data FROM ${this.table(table)} ORDER BY rowid`).all().map(row => JSON.parse(row.data)); }
+  remove(table, id) { return this.db.prepare(`DELETE FROM ${this.table(table)} WHERE id=?`).run(id); }
   update(table, id, patch) {
     return this.write(() => {
       const old = this.get(table, id);
@@ -107,7 +108,7 @@ export class DeskStore {
     } catch (e) { this.db.exec('ROLLBACK'); throw e; }
   }
   snapshot() {
-    return { ...Object.fromEntries([...tables].filter(name => name !== 'events').map(name => [name, this.list(name)])), events: this.history({ limit: 300 }).reverse(), trackingSince: this.db.prepare("SELECT value FROM desk_meta WHERE key='history-v1'").get()?.value };
+    return { ...Object.fromEntries([...tables].filter(name => !['events', 'jiraIssues', 'sessionHistory'].includes(name)).map(name => [name, name === 'projects' ? this.list(name).filter(project => !project.archived) : name === 'groups' ? this.list(name).map((group,index)=>({group,index})).sort((a,b)=>(a.group.order??a.index)-(b.group.order??b.index)).map(row=>row.group) : name === 'workers' ? [...this.list(name), ...this.list('sessionHistory')] : this.list(name)])), events: this.history({ limit: 300 }).reverse(), trackingSince: this.db.prepare("SELECT value FROM desk_meta WHERE key='history-v1'").get()?.value };
   }
   close() { this.db.close(); }
 }

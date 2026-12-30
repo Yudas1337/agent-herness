@@ -15,7 +15,7 @@ export async function syncRepository(store, credentials, projectId, options = {}
   let remote;
   try {
     remote = repositoryRemote(project.path, credentials);
-    const auth = resolveAuth(remote, credentials, options.env);
+    const auth = resolveAuth({ ...remote, profile: project.accountProfiles?.[remote.host] }, credentials, options.env);
     const data = await fetchRepository(remote, { token: auth.token, fetchImpl: options.fetchImpl, maxPages: options.maxPages });
     return store.put('repos', projectId, { ...data, project: projectId, error: null, stale: false, lastAttempt: new Date().toISOString(), authSource: auth.source });
   } catch (e) {

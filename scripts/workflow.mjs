@@ -1,3 +1,4 @@
+import { pathKey, shellKind, shellCommand } from './platform.mjs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
 import { inspectRepo, createWorktree } from './git.mjs';
@@ -8,15 +9,15 @@ const text = (v, name, limit = 12000) => {
   if (typeof v !== 'string' || !v.trim() || v.length > limit || v.includes('\0')) throw Error(`${name} tidak valid`);
   return v.trim();
 };
-const providerOf = p => { if (!['claude', 'codex'].includes(p)) throw Error('Pilih Claude Code atau Codex'); return p; };
+const providerOf = p => { if (!['claude', 'codex', 'gemini'].includes(p)) throw Error('Pilih Claude Code, Codex, atau Gemini CLI'); return p; };
 const terminalOf = t => { if (typeof t !== 'string' || !/^t[a-z0-9]+$/.test(t)) throw Error('Terminal lokal tidak valid'); return t; };
 const active = task => ['assigned', 'sending', 'running'].includes(task.status);
 
 export function instructions(role, workerId) {
   const cli = `node "${path.join(root, 'scripts', 'desk.mjs')}"`;
-  return `You are ${role === 'coordinator' ? 'the Agent Desk coordinator' : 'an Agent Desk coding worker'} in Herdr on Windows. Speak Indonesian unless asked otherwise. Read AGENTS.md in the current repo. Your worker ID is ${workerId}. App CLI: ${cli}. Commands accept a JSON argument or @path-to-json-file; writing JSON to a temporary file avoids Windows shell quoting problems. Run '${cli} help' to learn the schema.\n` +
+  return `You are ${role === 'coordinator' ? 'the Agent Desk coordinator' : 'an Agent Desk coding worker'} in Herdr. Match the language used by the user. Read AGENTS.md in the current repo. Your worker ID is ${workerId}. App CLI: ${cli}. Commands accept a JSON argument or @path-to-json-file; writing JSON to a temporary file avoids Windows shell quoting problems. Run '${cli} help' to learn the schema.\n` +
     (role === 'coordinator'
-      ? `Coordinate user requests across registered projects and both providers. Use '${cli} snapshot' to inspect workers/tasks. Propose work using '${cli} propose @proposal.json'; this creates a user decision in the dashboard. A proposal is {kind:"start",project:"project-id",name:"backend",provider:"claude" or "codex",task:"specific scope"} or {kind:"dispatch",worker:"worker-id",task:"specific scope"}. Never start workers or dispatch work directly: propose, then wait for the user's decision. Use ask for questions. Do not claim a proposal has run before approval. Do not spawn more agents through other tools. You can inspect hc and herdr-app for status, but leave dashboard edits to the user.\n`
+      ? `Coordinate user requests across registered projects and all configured providers. Use '${cli} snapshot' to inspect workers/tasks. Propose work using '${cli} propose @proposal.json'; this creates a user decision in the dashboard. A proposal is {kind:"start",project:"project-id",name:"backend",provider:"claude", "codex", or "gemini",task:"specific scope"} or {kind:"dispatch",worker:"worker-id",task:"specific scope"}. Never start workers or dispatch work directly: propose, then wait for the user's decision. Use ask for questions. Do not claim a proposal has run before approval. Do not spawn more agents through other tools. You can inspect hc and herdr-app for status, but leave dashboard edits to the user.\n`
       : `Work only on your assigned task in this worktree. Do not start subagents or edit sibling worktrees. When a task prefixed [DESK TASK <id>] completes, record a public summary with '${cli} done @result.json' where result is {task:"<id>",summary:"what changed and checks"}. On failure use fail with the same shape. For a decision use ask with {question:"...",choices:["...","..."],to:process terminal id}; stop and wait for the user.\n`) +
     `Record short PUBLIC progress updates when starting work, completing checks or needing a decision: '${cli} progress @progress.json' with {worker:"${workerId}",phase:"build|review|ship|docs|other",next:"next action",report:"public result, checks or blocker"}. These updates feed the worker report/timeline; never include private reasoning, credentials, or guesses about cost. Use ask for decisions and done/fail for task completion. Never push, merge, deploy, or run database migrations without explicit user approval. Preserve provider permission prompts. Keep reasoning private; report actions, results and blockers only. During startup, introduce your role in one short sentence and wait for a task. Do not scan unrelated folders.`;
 }
@@ -26,8 +27,11 @@ export class Desk {
   snapshot() { return this.store.snapshot(); }
   addProject(p) {
     const info = inspectRepo(text(p.path, 'Path', 1000));
-    const existing = this.store.list('projects').find(x => x.path.toLowerCase() === info.path.toLowerCase());
-    if (existing) return existing;
+    const existing = this.store.list('projects').find(x => pathKey(x.path) === pathKey(info.path));
+    if (existing) {
+      if (existing.removing) throw Error('Repository removal is in progress');
+      return existing.archived ? this.store.update('projects', existing.id, { archived: false, archivedAt: null }) : existing;
+    }
     return this.store.add('projects', { ...info, name: text(p.name || path.basename(info.path), 'Nama', 80) });
   }
   validateProposal(p) {
@@ -71,6 +75,7 @@ export class Desk {
   }
   startWorker(p) {
     const project = this.store.get('projects', p.project);
+    if (project.archived || project.removing) throw Error('Repository is archived or closing');
     const provider = providerOf(p.provider);
     const name = text(p.name, 'Nama', 64);
     const role = p.role === 'coordinator' ? 'coordinator' : 'worker';
@@ -78,7 +83,11 @@ export class Desk {
     const id = randomUUID();
     const cwd = path.join(root, 'worktrees', id.slice(0, 8));
     createWorktree(info.path, cwd, `desk/${id.slice(0, 8)}`);
-    const worker = this.store.add('workers', { name, provider, role, project: project.id, cwd, status: 'starting', terminal: null });
+    const worker = this.store.write(() => {
+      const current = this.store.get('projects', project.id);
+      if (current.archived || current.removing) throw Error('Repository is archived or closing');
+      return this.store.add('workers', { name, provider, role, project: project.id, cwd, status: 'starting', launchPid: process.pid, terminal: null });
+    });
     try {
       const argv = [process.execPath, path.join(root, 'scripts', 'agent.mjs'), provider, role, worker.id];
       const reply = this.invoke('app', ['do', 'space.new', JSON.stringify({ name, folder: cwd, tab: role === 'coordinator' ? 'Koordinator' : 'Worker', argv, focus: Boolean(p.focus) })]);
@@ -90,13 +99,16 @@ export class Desk {
     } catch (e) { this.store.update('workers', worker.id, { status: 'error', error: e.message }); throw e; }
   }
   dispatch(p) {
-    const w = this.store.get('workers', p.worker);
-    const terminal = terminalOf(w.terminal);
-    if (w.role === 'coordinator') throw Error('Kirim pesan koordinator langsung di terminal');
-    const title = text(p.task, 'Tugas');
-    const tasks = this.store.list('tasks');
-    if (tasks.some(t => t.worker === w.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif; selesaikan atau hentikan dulu');
-    const task = this.store.add('tasks', { worker: w.id, project: w.project, title, status: 'queued', stage: 'ready', priority: 'normal', category: 'build' });
+    const task = this.store.write(() => {
+      const w = this.store.get('workers', p.worker); terminalOf(w.terminal);
+      if (w.archived || w.archiving) throw Error('Worker is archived or closing');
+      const project = w.project ? this.store.get('projects', w.project) : {};
+      if (project.archived || project.removing) throw Error('Repository is archived or closing');
+      if (w.role === 'coordinator') throw Error('Kirim pesan koordinator langsung di terminal');
+      const title = text(p.task, 'Tugas');
+      if (this.store.list('tasks').some(t => t.worker === w.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif; selesaikan atau hentikan dulu');
+      return this.store.add('tasks', { worker: w.id, project: w.project, title, status: 'queued', stage: 'ready', priority: 'normal', category: 'build' });
+    });
     this.pump();
     return this.store.get('tasks', task.id);
   }
@@ -110,6 +122,9 @@ export class Desk {
       const task = this.store.get('tasks', p.task);
       if (task.status !== 'backlog') throw Error('Hanya tugas backlog yang belum dikirim dapat dijalankan');
       const worker = this.store.get('workers', p.worker || task.worker);
+      if (worker.archived || worker.archiving) throw Error('Worker is archived or closing');
+      const project = this.store.get('projects', worker.project);
+      if (project.archived || project.removing) throw Error('Repository is archived or closing');
       if (worker.project !== task.project || worker.role === 'coordinator') throw Error('Pilih worker dari proyek yang sama');
       if (this.store.list('tasks').some(t => t.id !== task.id && t.worker === worker.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif');
       terminalOf(worker.terminal);
@@ -120,6 +135,7 @@ export class Desk {
   pump() {
     for (const task of this.store.list('tasks').filter(t => t.status === 'queued')) {
       const worker = this.store.get('workers', task.worker);
+      if (worker.archived || worker.archiving) continue;
       let state;
       try { state = this.requireAgent(worker.terminal); } catch { continue; }
       if (!['idle', 'done'].includes(nativeStatus(state))) continue;
@@ -140,6 +156,7 @@ export class Desk {
   }
   tick() {
     for (const worker of this.store.list('workers')) {
+      if (worker.archived || worker.archiving) continue;
       if (!worker.terminal) continue;
       try {
         const state = this.invoke('hc', ['get', terminalOf(worker.terminal)]);
@@ -164,21 +181,26 @@ export class Desk {
   }
   stop(p) {
     const w = this.store.get('workers', p.worker);
+    if (w.archived || w.archiving) throw Error('Worker is archived or closing');
     for (const t of this.store.list('tasks').filter(t => t.worker === w.id && (active(t) || t.status === 'queued'))) this.store.updateTaskIf(t.id, t.status, { status: 'interrupted', summary: 'Pengguna meminta penghentian. Periksa terminal untuk hasil terakhir.' });
     try { return this.invoke('hc', ['interrupt', terminalOf(w.terminal)]); }
     catch (e) { return { warning: `Antrean dibatalkan; interupsi agent belum terkonfirmasi: ${e.message}` }; }
   }
   restart(p) {
+    return this.store.write(() => {
     const w = this.store.get('workers', p.worker);
+    if (w.archived || w.archiving) throw Error('Worker is archived or closing');
+    const project = w.project ? this.store.get('projects', w.project) : {};
+    if (project.archived || project.removing) throw Error('Repository is archived or closing');
     providerOf(w.provider);
     const terminal = terminalOf(w.terminal);
     const state = this.invoke('hc', ['get', terminal]);
-    if (state.state !== 'live' || !['powershell.exe', 'pwsh.exe'].includes(state.foreground?.name?.toLowerCase()) || state.status) throw Error('Sesi masih menjalankan program; hanya shell PowerShell kosong yang dapat dimulai ulang');
-    const quote = value => `'${String(value).replaceAll("'", "''")}'`;
-    const command = '& ' + [process.execPath, path.join(root, 'scripts', 'agent.mjs'), w.provider, w.role || 'worker', w.id].map(quote).join(' ');
+    if (state.state !== 'live' || !shellKind(state.foreground?.name) || state.status) throw Error('Retry requires a live idle shell; stop the running program first');
+    const command = shellCommand(state.foreground.name, [process.execPath, path.join(root, 'scripts', 'agent.mjs'), w.provider, w.role || 'worker', w.id]);
     const result = this.invoke('hc', ['send', terminal, command]);
-    this.store.update('workers', w.id, { status: 'starting', error: null });
+    this.store.update('workers', w.id, { status: 'starting', launchPid: process.pid, error: null });
     this.store.appendEvent({ type: 'worker.launch', entityType: 'workers', entityId: w.id, workerId: w.id, projectId: w.project, fields: { provider: w.provider, role: w.role } });
     return result;
+    });
   }
 }

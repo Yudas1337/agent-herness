@@ -10,11 +10,13 @@ export function element() { let node; node = new Proxy({}, {get(_t,key) {
   if (key === 'child') return value => { if(typeof value === 'string') context.text.push(value); return node; };
   return () => node;
 }}); return node; }
-export const div=element, v_flex=element, h_flex=element;
-export const Input={new:element}, Textarea={new:element};
+export const svg=element, div=element, v_flex=element, h_flex=element;
+export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
+export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
-export const run=()=>{}, closeOverlay=()=>{}, openOverlay=()=>{};
+export const appHome=()=>'', readTextFile=async path=>context.files?.[path]??null, writeTextFile=async(path,text,expected)=>{if(context.failPath===path)throw Error('Fixture write failure');if((context.files?.[path]??null)!==expected)throw Error('Changed');(context.files ||= {})[path]=text;}, notify=()=>{};
+export const run=(...args)=>(context.commands ||= []).push(args), closeOverlay=()=>{}, openOverlay=()=>{};
 `;
 const hostURL = 'data:text/javascript,' + encodeURIComponent(host);
 registerHooks({ resolve(specifier, context, next) {
@@ -24,8 +26,10 @@ registerHooks({ resolve(specifier, context, next) {
 const { context } = await import(hostURL);
 const { extraForm, kanbanScreen } = await import('../config/mods/desk/screens.js');
 const { sidebar, groupForm } = await import('../config/mods/desk/groups.js');
+const { sourceControlScreen } = await import('../config/mods/desk/source-control.js');
+const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { element } = await import(hostURL);
-const snapshot = {
+const snapshot = { decisions: [],
   projects: [{ id: 'p1', name: 'Koordinator' }],
   workers: [{ id: 'w1', project: 'p1', name: 'Backend', provider: 'claude', role: 'worker' }],
   tasks: [{ id: 'task1', project: 'p1', worker: 'w1', title: 'Ringkasan', description: 'My original task', stage: 'backlog', status: 'backlog' }]
@@ -76,4 +80,67 @@ test('group editor and project group picker render in English and Indonesian wit
     assert.doesNotThrow(() => groupForm(view(), {}));
     assert.ok(context.text.includes(mode === 'group' ? language === 'en' ? 'MANAGE GROUP' : 'KELOLA GRUP' : 'Airpay'));
   }
+});
+test('source control renders explicit repo/worktree context and staged-only commit controls', () => {
+  reset(); const current = view(); current.gitTarget = { project: 'p1' }; current.gitMessage = { value: () => 'Reviewed commit' };
+  current.gitData = { target: current.gitTarget, cwd: 'C:/repo', branch: 'feature/test', version: {}, remotes: [{ name: 'origin', pushUrls: ['https://github.com/example/repo.git'] }], stagedCount: 1, files: [{ path: 'staged.txt', staged: true, code: 'M ' }, { path: 'unstaged.txt', unstaged: true, code: ' M' }] };
+  current.gitRemote = 'origin';
+  assert.doesNotThrow(() => sourceControlScreen(current, {}));
+  for (const text of ['feature/test', 'staged.txt', 'unstaged.txt', 'Commit staged', 'Push → origin/feature/test', 'COMMIT MESSAGE · STAGED FILES ONLY']) assert.ok(context.text.includes(text));
+});
+test('Jira connection, import and workflow forms render in both languages without translating issue titles', () => {
+  for (const language of ['en', 'id']) {
+    reset(language);
+    context.shared['desk.snapshot'] = { ...snapshot, jiraSites: [{ id: 'j1', name: 'Jira', site: 'https://example.atlassian.net', projectKey: 'DEMO', autoSync: true, intervalSeconds: 300 }] };
+    const current = { ...view(), jiraSite: 'j1', jiraSelected: new Set(), jiraQuery: {}, jiraResults: { issues: [{ id: 'j1:1', site: 'j1', issueId: '1', key: 'DEMO-1', title: 'Ringkasan', status: 'To Do' }] }, jiraAuthType: 'api', jiraAutoSync: true };
+    assert.doesNotThrow(() => jiraScreen(current, {})); assert.ok(context.text.includes('Ringkasan'));
+    for (const type of ['api', 'oauth']) {
+      context.props = { mode: 'jira-connect' }; context.text = []; current.jiraAuthType = type;
+      assert.doesNotThrow(() => jiraForm(current, {}));
+      assert.ok(context.text.includes(type === 'api' ? 'API TOKEN' : 'CLIENT SECRET'));
+    }
+    context.props = { mode: 'jira-transition', task: 'task1' }; context.text = [];
+    current.jiraTransitions = [{ id: '31', name: 'Finish', to: 'Done', requiredFields: [] }]; current.jiraTransition = '31';
+    assert.doesNotThrow(() => jiraForm(current, {})); assert.ok(context.text.includes('Finish → Done'));
+  }
+});
+
+test('source control renders while initial status is still loading', () => {
+ reset(); const current = view(); current.gitData = null; current.gitMessage = {value: () => ''};
+ assert.doesNotThrow(() => sourceControlScreen(current, {}));
+});
+test('session archive and history controls render in both languages', async () => {
+ const {sessionForm} = await import('../config/mods/desk/sessions.js');
+ for(const language of ['en','id']) for(const mode of ['session-archive','archived-workers','project-remove']) {
+ reset(language);context.props={mode,worker:'w1',project:'p1'};
+ assert.doesNotThrow(() => sessionForm(view(), {}));
+ if(mode !== 'project-remove') assert.ok(context.text.includes(language==='en' ? mode==='session-archive'?'CLOSE & ARCHIVE SESSION':'ARCHIVED SESSIONS' : mode==='session-archive'?'TUTUP & ARSIPKAN SESI':'SESI DIARSIPKAN'));
+ }
+});
+
+test('grouped toolbar menus and browser form render in both languages', async () => {
+ const {toolbar,toolbarMenu,browserForm}=await import('../config/mods/desk/navigation.js');
+ for(const language of ['en','id']) {
+ reset(language);assert.doesNotThrow(()=>toolbar(view()));
+ for(const menu of ['work','code','integrations','appearance','settings','create']) {context.props={mode:'toolbar-menu',menu};assert.doesNotThrow(()=>toolbarMenu(view(),{}));}
+ context.props={mode:'browser'};assert.doesNotThrow(()=>browserForm({...view(),browserURL:{}},{}));
+ }
+});
+
+test('failed visual layout saves roll back theme and transparency preferences using compare-and-swap', async () => {
+ reset();const original=JSON.stringify({appearance:'dark',theme_dark:'agent-desk-charcoal-lime'});const prefs=JSON.stringify({transparency:0,blur:true});
+ context.files={'/settings.json':original,'/data/visual-settings.json':prefs,'/layouts/agent-desk.json':'{"id":"desk-root"}'};context.failPath='/layouts/agent-desk.json';context.commands=[];
+ const {applyTheme}=await import('../config/mods/desk/themes.js');await assert.rejects(()=>applyTheme('paper'),/Fixture write failure/);
+ assert.equal(context.files['/settings.json'],original);assert.equal(context.commands.length,0);
+ const {saveVisual}=await import('../config/mods/desk/visual.js');const current=view(),cx={notify(){},spawn(fn){this.pending=fn(this);}};saveVisual(current,cx,{transparency:20});await cx.pending;
+ assert.equal(context.files['/data/visual-settings.json'],prefs);assert.match(current.error,/Fixture write failure/);context.failPath=null;
+});
+test('permanent deletion shows all three choices and highlights the exact session name', async () => {
+  reset(); const {sessionForm}=await import('../config/mods/desk/sessions.js');
+  context.props={mode:'archive-delete',worker:'w1'};
+  const current={...view(),name:{value:()=> 'Backend'},deleteChoices:{session:true,history:true,folder:true},deleteInfo:{folder:{path:'C:/Demo/worktrees/example',dirty:true},version:'DEMO'}};
+  assert.doesNotThrow(()=>sessionForm(current,{}));
+  assert.ok(context.text.filter(text=>text==='Backend').length>=2);
+  assert.ok(context.text.includes('✓ Session name matches'));
+  for(const label of ['Session entry and native terminal history','Public reports, tasks, and application history','Worktree folder, including Git-ignored files']) assert.ok(context.text.some(text=>text.endsWith(label)));
 });

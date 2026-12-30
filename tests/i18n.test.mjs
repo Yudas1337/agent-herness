@@ -24,3 +24,8 @@ test('dates use the selected language while preserving Jakarta boundaries', () =
   assert.equal(formatDate('2026-12-29T18:05:00Z', 'id', true), '30 Des 01:05');
   assert.equal(formatDate('invalid', 'en'), '—');
 });
+
+test('new settings and account menu labels use English by default', () => {
+ assert.equal(translate('BAHASA','en'),'LANGUAGE');assert.equal(translate('BAHASA','id'),'BAHASA');
+ for(const key of ['PENGATURAN','TAMPILAN','Hapus repo dari Explorer','SIMPAN & GUNAKAN'])assert.notEqual(translate(key,'en'),key);
+});

@@ -1,5 +1,6 @@
 import path from 'node:path';
 import { root } from './environment.mjs';
+import { pathKey } from './platform.mjs';
 export function nativeStatus(record) {
   const value = typeof record?.status === 'string' ? record.status : record?.status?.state;
   return ['working', 'blocked', 'done', 'idle', 'error'].includes(value) ? value : null;
@@ -7,13 +8,13 @@ export function nativeStatus(record) {
 export function isProvider(record) {
   if (record?.state !== 'live' || record.reported !== true) return false;
   const name = record.foreground?.name?.toLowerCase();
-  if (['claude', 'claude.exe', 'codex', 'codex.exe'].includes(name)) return true;
+  if (['claude', 'claude.exe', 'codex', 'codex.exe', 'gemini', 'gemini.exe'].includes(name)) return true;
   const argv = record.foreground?.argv;
-  if (name !== 'node.exe' || !Array.isArray(argv) || typeof argv[1] !== 'string') return false;
-  const normalize = value => path.normalize(value).replaceAll('\\', '/').toLowerCase();
+  if (!['node.exe', 'node'].includes(name) || !Array.isArray(argv) || typeof argv[1] !== 'string') return false;
+  const normalize = value => pathKey(value).replaceAll('\\', '/');
   if (normalize(argv[1]) !== normalize(path.join(root, 'scripts', 'agent.mjs'))) return false;
   const app = record.status?.app;
-  return (argv[2] === 'claude' && ['claude-code', 'claude'].includes(app)) || (argv[2] === 'codex' && app === 'codex');
+  return (argv[2] === 'claude' && ['claude-code', 'claude'].includes(app)) || (argv[2] === 'codex' && app === 'codex') || (argv[2] === 'gemini' && app === 'gemini');
 }
 export function assertResetSafe(result, tasks = []) {
   let terminals;

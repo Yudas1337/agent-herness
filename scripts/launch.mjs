@@ -7,7 +7,7 @@ import { assertResetSafe, nativeStatus } from './native-status.mjs';
 import { DeskStore } from './store.mjs';
 import { formatLaunchFailure } from './launch-errors.mjs';
 async function main() {
-if (!existsSync(app) || !existsSync(core) || !existsSync(path.join(root, 'config-base', 'runtime.json'))) throw Error('Jalankan node scripts/install.mjs dari terminal Windows terlebih dahulu.');
+if (!existsSync(app) || !existsSync(core) || !existsSync(path.join(root, 'config-base', 'runtime.json'))) throw Error('Jalankan node scripts/install.mjs dari terminal terlebih dahulu.');
 const env = environment();
 const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
 const marker = path.join(root, 'data', 'reopen-from-windows');
@@ -56,7 +56,7 @@ if (needsReopen) {
   }
   const state = run(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'snapshot']);
   if (state.status === 0) {
-    for (const worker of JSON.parse(state.stdout).workers) {
+    for (const worker of JSON.parse(state.stdout).workers.filter(worker => !worker.archived)) {
       const result = run(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'restart', JSON.stringify({ worker: worker.id })]);
       if (result.status !== 0) console.log(`${worker.name}: buka sesinya lalu klik Mulai bila belum aktif.`);
     }

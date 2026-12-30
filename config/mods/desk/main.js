@@ -1,18 +1,26 @@
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from 'gpui-base';
-import { agents, terminals, spaces, focused, theme, run, shared, setShared, setAgentOrder, exec, checking, appHome, props, openOverlay, closeOverlay, pickFolder, notify, window, setWindowTitle, nextCommand, writeTextFile } from 'herdr';
+import { agents, terminals, spaces, focused, theme, run, shared, setShared, setAgentOrder, exec, checking, appHome, props, openOverlay, closeOverlay, pickFolder, notify, window, setWindowTitle, nextCommand, writeTextFile, readTextFile } from 'herdr';
 import { C, STATUS, TASK_STATUS, PHASE, navItems, data, small, tag, button, openForm, openScreen, selectWorker } from './ui.js';
 import { inboxScreen, remoteScreen, kanbanScreen, summaryScreen, extraForm } from './screens.js';
-import { themesScreen } from './themes.js';
+import { themesScreen, currentAppearance, switchAppearance } from './themes.js';
 import { workerPanel } from './tracker.js';
 import { sidebar, groupForm } from './groups.js';
+import { sourceControlScreen } from './source-control.js';
+import { jiraScreen, jiraForm } from './jira.js';
+import * as jiraActions from './jira-actions.js';
+import { toolbar, toolbarMenu, browserForm } from './navigation.js';
+import { startProjectDrag } from './project-drag.js';
+import { providerIcon } from './provider-icons.js';
+import { initVisual, visualForm } from './visual.js';
+import { sessionForm } from './sessions.js';
 
 const statusNames = STATUS;
 const taskNames = TASK_STATUS;
 const snapshot = data;
 const colorFor = status => status === 'blocked' || status === 'error' ? C.orange : status === 'working' ? C.lime : status === 'done' ? C.cyan : C.muted;
-const providerColor = provider => provider === 'claude' ? C.purple : C.cyan;
+const providerColor = provider => provider === 'claude' ? C.purple : provider === 'gemini' ? C.orange : C.cyan;
 const label = small;
 const badge = tag;
 const btn = button;
@@ -22,7 +30,7 @@ const showWorker = selectWorker;
 function liveWorkers(data) {
   const live = new Map(agents().map(a => [a.address, a]));
   const ts = new Map(terminals().map(t => [t.address, t]));
-  return data.workers.map(w => {
+  return data.workers.filter(w => !w.archived).map(w => {
     const a = live.get(w.terminal);
     const terminal = ts.get(w.terminal);
     const status = a?.status || w.observed || (w.status === 'error' ? 'error' : terminal?.program?.shell ? 'offline' : terminal?.state === 'live' ? 'unreported' : 'offline');
@@ -39,18 +47,37 @@ export default class Desk extends View {
     this.provider = 'claude'; this.role = props()?.role || 'worker';
     this.project = props()?.project || snapshot().projects[0]?.id || '';
     const group = (snapshot().groups || []).find(group => group.id === props()?.group);
-    this.name = InputState.new({ placeholder: t(props()?.mode === 'group' ? 'Nama grup, misalnya Airpay' : 'Misalnya: backend, frontend, dokumentasi'), value: props()?.mode === 'group' ? group?.name || '' : props()?.title || (this.role === 'coordinator' ? t('Koordinator') : '') });
+    this.name = InputState.new({ placeholder: t(props()?.mode === 'archive-delete' ? 'Ketik nama sesi persis seperti di atas' : props()?.mode === 'group' ? 'Nama grup, misalnya Airpay' : 'Misalnya: backend, frontend, dokumentasi'), value: props()?.mode === 'group' ? group?.name || '' : props()?.title || (this.role === 'coordinator' ? t('Koordinator') : '') });
     this.task = TextareaState.new({ placeholder: t('Tulis tugas dan hasil yang diharapkan…'), rows: 4, value: props()?.description || '' });
     this.searchInput = InputState.new({ placeholder: t('Cari judul, repo, nomor, atau penulis…') });
     this.hostInput = InputState.new({ placeholder: 'github.com / gitlab.com', value: props()?.host || (this.connectionProvider === 'gitlab' ? 'gitlab.com' : 'github.com') });
-    this.tokenInput = InputState.new({ placeholder: t('Token dengan izin baca') }); this.tokenInput.set_masked(true);
+    this.gitAuthType = 'pat'; this.usernameInput = InputState.new({ placeholder: 'GitLab username' });
+    this.usernameInput.on('change', (_event, cx) => cx.notify());
+    this.profileInput = InputState.new({ placeholder: 'personal / work', value: 'default' });
+    this.profileInput.on('change', (_e, cx) => cx.notify());
+    this.connectionProject = props()?.project || this.project; this.availableConnections = [];
+    if (props()?.mode === 'connect' && !checking()) cx.spawn(async cx => { try { this.availableConnections = await this.call('connections'); } catch (error) { this.error = error.message; } cx.notify(); });
+    this.tokenInput = InputState.new({ placeholder: 'PAT / password' }); this.tokenInput.set_masked(true);
     for (const input of [this.searchInput, this.hostInput, this.tokenInput]) input.on('change', (_e, cx) => cx.notify());
     this.name.on('change', (_e, cx) => cx.notify());
     this.task.on('change', (_e, cx) => cx.notify());
+    this.gitMessage = TextareaState.new({ placeholder: t('Pesan commit…'), rows: 2 });
+    this.gitMessage.on('change', (_e, cx) => cx.notify());
+    const selectedWorker = snapshot().workers.find(worker => !worker.archived && worker.terminal === focused()?.terminal) || snapshot().workers.find(worker => !worker.archived && worker.id === shared('desk.selectedWorker'));
+    this.gitTarget = selectedWorker?.cwd ? { worker: selectedWorker.id } : snapshot().projects[0] ? { project: snapshot().projects[0].id } : null;
+    this.browserURL = InputState.new({ placeholder: 'http://localhost:5173', value: (shared('desk.previewUrls') || {})[this.project] || '' });
+    this.browserURL.on('change', (_event, cx) => cx.notify());
+    this.deleteChoices = {session:true,history:true,folder:true}; this.discardChanges = false;
+    if(props()?.mode === 'archive-delete' && !checking()) cx.spawn(async cx => { try { this.deleteInfo = await this.call('archive-delete-info',{worker:props().worker}); } catch(error) { this.error=error.message; } cx.notify(); });
+    this.archiveFrom = InputState.new({placeholder:'YYYY-MM-DD'}); this.archiveTo = InputState.new({placeholder:'YYYY-MM-DD'});
+    for (const input of [this.archiveFrom,this.archiveTo]) input.on('change', (_e,cx)=>cx.notify());
     this.handle = cx.focus_handle();
-    if (props()?.screen) { this.handle.focus(); if (!checking()) { this.refresh(cx); if (props().screen === 'summary') this.loadSummary(cx); } }
+    if(props()?.mode === 'toolbar-menu' && props()?.menu === 'appearance' && !checking()) cx.spawn(async cx => { try { const raw = await readTextFile(appHome() + '/data/provider-colors.json'); setShared('desk.codexColors', raw ? JSON.parse(raw).codex || 'terminal' : 'terminal'); } catch {} cx.notify(); });
+    if(props()?.mode === 'visual' && !checking()) initVisual(this, cx);
+    jiraActions.initJira(this, cx);
+    if (props()?.screen) { this.handle.focus(); if (!checking()) { this.refresh(cx); if (props().screen === 'summary') this.loadSummary(cx); if (props().screen === 'changes') this.loadGit(cx); } }
     if (props()?.part === 'top' && !checking()) {
-      setWindowTitle('Agent Desk · Claude + Codex');
+      setWindowTitle('Agent Desk · Claude + Codex + Gemini');
       if (!shared('frame.welcomed')) setShared('frame.welcomed', 'skipped');
       closeOverlay('frame-welcome');
       cx.spawn(async cx => {
@@ -58,11 +85,12 @@ export default class Desk extends View {
           const command = await nextCommand();
           if (command === 'language-en' || command === 'desk.language-en') setLocale('en');
           if (command === 'language-id' || command === 'desk.language-id') setLocale('id');
+          if (command === 'browser' || command === 'desk.browser') open('browser');
           if (command === 'help' || command === 'desk.help') open('help');
           if (command === 'worker' || command === 'desk.worker') open('worker');
           if (command === 'group' || command === 'desk.group') open('group');
           if (command === 'coordinator' || command === 'desk.coordinator') open('worker', { role: 'coordinator' });
-          for (const page of ['inbox', 'pr', 'issue', 'kanban', 'summary', 'themes']) if (command === page || command === 'desk.' + page) openScreen(page);
+          for (const page of ['inbox', 'pr', 'issue', 'kanban', 'summary', 'themes', 'changes', 'jira']) if (command === page || command === 'desk.' + page) openScreen(page);
           cx.notify();
         }
       });
@@ -100,6 +128,43 @@ export default class Desk extends View {
       finally { this.summaryLoading = false; cx.notify(); if (days !== this.period) this.loadSummary(cx); }
     });
   }
+  loadGit(cx) {
+    if (checking() || this.busy || !this.gitTarget) return;
+    const sequence = this.gitSequence = (this.gitSequence || 0) + 1;
+    const target = { ...this.gitTarget }; this.gitLoading = true; this.gitError = ''; this.gitData = null; this.gitDiff = null; this.gitDiffSequence = (this.gitDiffSequence || 0) + 1;
+    cx.spawn(async cx => {
+      try {
+        const result = await this.call('git-status', { target });
+        if (sequence !== this.gitSequence) return;
+        this.gitData = result;
+        if (!result.remotes.some(remote => remote.name === this.gitRemote)) this.gitRemote = result.upstream?.remote && result.remotes.some(remote => remote.name === result.upstream.remote) ? result.upstream.remote : result.remotes.find(remote => remote.name === 'origin')?.name || result.remotes[0]?.name || '';
+      } catch (e) { if (sequence === this.gitSequence) this.gitError = e.message; }
+      finally { if (sequence === this.gitSequence) this.gitLoading = false; cx.notify(); }
+    }); cx.notify();
+  }
+  loadGitDiff(cx, path, staged) {
+    if (this.busy || !this.gitData) return;
+    const sequence = this.gitDiffSequence = (this.gitDiffSequence || 0) + 1;
+    const target = { ...this.gitData.target }; this.gitDiffLoading = true; this.gitDiff = null;
+    cx.spawn(async cx => {
+      try { const result = await this.call('git-diff', { target, path, staged }); if (sequence === this.gitDiffSequence) this.gitDiff = result; }
+      catch (e) { if (sequence === this.gitDiffSequence) this.gitError = e.message; }
+      finally { if (sequence === this.gitDiffSequence) this.gitDiffLoading = false; cx.notify(); }
+    }); cx.notify();
+  }
+  gitAction(cx, command, payload) {
+    if (checking() || this.busy || this.gitLoading || !this.gitData) return;
+    const target = { ...this.gitData.target }, expected = { ...this.gitData.version };
+    this.busy = true; this.gitError = ''; this.gitNotice = ''; this.gitDiffSequence = (this.gitDiffSequence || 0) + 1;
+    cx.spawn(async cx => {
+      try {
+        this.gitData = await this.call(command, { ...payload, target, expected });
+        this.gitDiff = null; this.gitNotice = 'Operasi Git selesai.';
+        if (command === 'git-commit') this.gitMessage.set_value('');
+      } catch (e) { this.gitError = e.message; try { this.gitData = await this.call('git-status', { target }); } catch {} }
+      finally { this.busy = false; this.gitDiffLoading = false; cx.notify(); }
+    }); cx.notify();
+  }
   loadWorker(cx, force = false) {
     const id = shared('desk.selectedWorker');
     if (!id || checking() || this.workerLoading || !force && this.workerRead === id && Date.now() - (this.workerReadAt || 0) < 15000) return;
@@ -110,19 +175,32 @@ export default class Desk extends View {
       finally { this.workerLoading = false; cx.notify(); }
     });
   }
+  loadJira(cx) { jiraActions.loadJira(this, cx); }
+  importJira(cx) { jiraActions.importJira(this, cx); }
+  connectJira(cx) { jiraActions.connectJira(this, cx); }
+  startJiraOAuth(cx) { jiraActions.startOAuth(this, cx); }
+  copyContext(cx, worker) {
+    if (checking()) return;
+    cx.spawn(async cx => {
+      try { const result = await this.call('worker-context', { worker }); cx.write_to_clipboard(result.text); notify({ title: t('Handoff disalin'), body: t('Tempel ringkasan publik ke sesi Claude, Codex, atau Gemini tujuan.'), level: 'info' }); }
+      catch (e) { notify({ title: 'Agent Desk', body: t(e.message), level: 'error' }); }
+    });
+  }
   connect(cx) {
     if (this.busy || checking()) return;
     this.busy = true; this.error = ''; cx.notify();
     cx.spawn(async cx => {
       const file = appHome() + '/data/pending-connection-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '.json';
-      const raw = JSON.stringify({ host: this.hostInput.value().trim(), provider: this.connectionProvider, token: this.tokenInput.value() });
+      const raw = JSON.stringify({ host: this.hostInput.value().trim(), provider: this.connectionProvider, profile: this.profileInput.value().trim(), authType: this.gitAuthType, username: this.usernameInput.value().trim(), ...(this.gitAuthType === 'password' ? { password: this.tokenInput.value() } : { token: this.tokenInput.value() }) });
       this.pendingConnection = file;
       try {
         await writeTextFile(file, raw, null); this.tokenInput.set_value('');
         const r = await exec('node', [appHome() + '/../scripts/desk.mjs', 'connect', '@' + file], { timeout: 30000 });
         if (r.code !== 0) { let message = t('Koneksi belum tersimpan'); try { message = JSON.parse(r.stderr).error || message; } catch {} throw Error(message); }
+        const connection = JSON.parse(r.stdout).host ? JSON.parse(r.stdout) : JSON.parse(r.stdout).connection;
+        if (this.connectionProject) { await this.call('connection-assign', { project: this.connectionProject, host: connection.host, profile: connection.profile }); setShared('desk.snapshot', await this.call('snapshot')); }
+        this.availableConnections = await this.call('connections');
         notify({ title: t('Koneksi tersimpan'), body: t('Buka PR atau Issue, lalu klik Refresh.'), level: 'info' });
-        closeOverlay(props().overlay);
       } catch (error) { this.error = error.message; }
       finally { try { await writeTextFile(file, '', raw); } catch {} this.pendingConnection = null; this.busy = false; cx.notify(); }
     });
@@ -138,6 +216,10 @@ export default class Desk extends View {
         const result = await this.call(command, payload);
         if (result.warning) notify({ title: 'Agent Desk', body: t(result.warning), level: 'info' });
         setShared('desk.snapshot', await this.call('snapshot'));
+        if (command === 'worker-archive' || command === 'project-remove' || command === 'archive-delete') {
+          const next = snapshot().workers.find(worker => !worker.archived);
+          if (next) selectWorker(next); else { setShared('desk.selectedWorker', null); setShared('desk.rightView', 'board'); }
+        }
         if (close) closeOverlay(props().overlay);
       } catch (error) { this.error = error.message; notify({ title: 'Agent Desk', body: t(error.message), level: 'error' }); }
       finally { this.busy = false; cx.notify(); }
@@ -157,40 +239,23 @@ export default class Desk extends View {
       finally { this.busy = false; cx.notify(); }
     });
   }
-  top() {
-    const data = snapshot();
-    const pending = data.decisions.filter(q => q.status === 'pending').length;
-    return h_flex().size_full().px(10).gap(6).items_center().bg(C.bg).border_b_1().border_color(C.line)
-      .child(div().text_color(C.lime).text_size(20).child('◈'))
-      .child(div().font_semibold().text_size(12).child('AGENT DESK'))
-      .child(div().flex_1())
-      .children(navItems.map(item => btn('nav-' + item.id, t(item.label) + (item.id === 'inbox' && pending ? ` ${pending}` : item.id === 'worker' ? ` ${data.workers.length}` : ''), () => {
-        if (item.id === 'worker') { const worker = data.workers.find(w => w.id === shared('desk.selectedWorker')) || data.workers[0]; if (worker) showWorker(worker); else setShared('desk.rightView', 'worker'); setShared('desk.activeNav', 'worker'); }
-        else if (item.id === 'files' || item.id === 'changes') { openOverlay({ mod: item.id, kind: 'dialog', width: 0.96, height: 0.94 }); setShared('desk.activeNav', item.id); }
-        else openScreen(item.id);
-      }, shared('desk.activeNav') === item.id)))
-      .child(btn('desk-top-themes', t('Tema'), () => openScreen('themes')))
-      .child(btn('desk-language-en', 'EN', () => setLocale('en'), locale() === 'en').tooltip('English'))
-      .child(btn('desk-language-id', 'ID', () => setLocale('id'), locale() === 'id').tooltip('Bahasa Indonesia'))
-      .child(btn('desk-top-project', t('+ Proyek'), (_e, cx) => this.addProject(cx)))
-      .child(btn('desk-top-worker', '+ Worker', () => open('worker'), true))
-      .child(btn('desk-top-help', '?', () => open('help')));
-  }
+  top() { return toolbar(this); }
   side() {
     const data = snapshot(); const workers = liveWorkers(data);
     setAgentOrder(workers.filter(w => w.live).map(w => w.terminal));
     return sidebar(data, workers, project => v_flex().gap(4)
-          .child(h_flex().px(6).py(6).gap(6).items_center().child(div().text_color(C.muted).child('▾')).child(div().flex_1().min_w(0).font_semibold().text_size(12).truncate().child(project.name))
+          .child(h_flex().px(6).py(6).gap(6).items_center().child(div().text_color(C.muted).child('▾')).child(div().flex_1().min_w(0).font_semibold().text_size(12).truncate().cursor_pointer().on_mouse_down('left', (event, cx) => { startProjectDrag(this, project, event); cx.stop_propagation(); }).tooltip(t('Tarik nama repo ke grup untuk memindahkan.')).child(project.name))
             .child(div().id('project-group-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('project-group', { project: project.id })).tooltip(t('PINDAHKAN KE GRUP')).child('⋯'))
             .child(div().id('add-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('worker', { project: project.id })).child('+')))
           .children(workers.filter(w => w.project === project.id).map(w => {
             const task = data.tasks.filter(t => t.worker === w.id).at(-1);
             return v_flex().id('worker-' + w.id).p(10).gap(6).rounded(0).bg(w.selected ? C.selected : C.panel).border_l(2).border_color(w.selected ? C.lime : C.line).cursor_pointer().hover(s => s.bg(C.hover)).on_click(() => showWorker(w))
-              .child(h_flex().gap(6).items_center().child(div().text_color(providerColor(w.provider)).child(w.role === 'coordinator' ? '◆' : '●')).child(div().flex_1().font_semibold().text_size(12).truncate().child(w.name)).child(div().text_color(colorFor(w.status)).text_size(9).child('●')))
-              .child(div().pl(15).text_size(10).text_color(C.muted).child(t(`${w.provider === 'claude' ? 'Claude Code' : 'Codex'}${w.role === 'coordinator' ? t(' · koordinator') : ''}`)))
+              .child(h_flex().gap(6).items_center().child(providerIcon(w.provider)).child(div().flex_1().font_semibold().text_size(12).truncate().child(w.name)).child(div().text_color(colorFor(w.status)).text_size(9).child('●')))
+              .child(button('session-menu-' + w.id, t('Tutup & arsipkan'), (event, cx) => { cx.stop_propagation(); openForm('session-archive', { worker: w.id }); }))
+              .child(h_flex().pl(15).gap(6).items_center().child(providerIcon(w.provider).size(14)).child(div().text_size(10).text_color(C.muted).child(t(`${w.provider === 'claude' ? 'Claude Code' : w.provider === 'gemini' ? 'Gemini CLI' : 'Codex'}${w.role === 'coordinator' ? t(' · koordinator') : ''}`))))
               .child(h_flex().gap(4).child(badge(t(PHASE[w.phase || 'build']), C.purple)).child(badge(t(statusNames[w.status]), colorFor(w.status))))
               .child(div().text_size(10).text_color(C.muted).truncate().child(w.next || task?.title || w.error || (w.status === 'offline' ? t('Buka sesi untuk melihat login / error') : t('Menunggu tugas'))));
-          })));
+          })), this);
   }
   tabs() {
     const current = spaces().find(s => s.active);
@@ -198,7 +263,7 @@ export default class Desk extends View {
       .children((current?.tabs || []).map(tab => div().id('desk-tab-' + tab.id).px(12).py(7).rounded(0).text_size(11).bg(tab.active ? C.selected : C.panel).text_color(tab.active ? C.lime : C.muted).cursor_pointer().on_click(() => run('tab.select', { id: tab.id })).child(tab.name)))
       .child(div().flex_1())
       .child(btn('desk-files', 'Files', () => run('mod.open', { name: 'files' })))
-      .child(btn('desk-changes', 'Changes', () => run('mod.open', { name: 'changes' })));
+      .child(btn('desk-changes', 'Changes', () => openScreen('changes')));
   }
   metric(title, value, detail, color) {
     return v_flex().flex_1().min_w(0).p(13).gap(8).bg(C.card).border_1().border_color(C.line).border_b(3).border_color(color)
@@ -227,7 +292,7 @@ export default class Desk extends View {
         .child(v_flex().p(16).gap(9).bg(C.panel).border_1().border_color(C.line).border_b(3).border_color(C.lime)
           .child(div().font_semibold().text_size(21).child(pending.length + blocked.length ? t('Ada yang perlu kamu jawab') : running.length ? t('Worker sedang bekerja') : t('Ruang kendali siap')))
           .child(div().text_size(12).text_color(C.lime).child(t(`${pending.length} keputusan · ${blocked.length} agent menunggu`)))
-          .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code dan Codex.')))
+          .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code, Codex, dan Gemini CLI.')))
           .child(btn('desk-coordinate', t('+ Koordinator'), () => open('worker', { role: 'coordinator' }), true)))
         .child(h_flex().gap(10).child(this.metric(t('WORKER AKTIF'), running.length, `${workers.length} worker terdaftar`, C.lime)).child(this.metric(t('TUGAS SELESAI'), data.tasks.filter(t => t.status === 'completed').length, `${data.tasks.length} tugas tercatat`, C.cyan)))
         .child(h_flex().gap(10).child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange)).child(this.metric(t('BIAYA / KUOTA'), '—', t('Belum tersedia dari provider'), C.purple)))
@@ -251,34 +316,39 @@ export default class Desk extends View {
           }))
           .when(!workers.length, el => el.child(div().p(12).text_size(11).text_color(C.muted).child(t('Tambah koordinator untuk membagi pekerjaan, atau worker untuk mulai langsung.'))))))
         .when(section === 'inbox', el => el.child(v_flex().gap(9).child(label(t('RIWAYAT KEPUTUSAN'))).children(data.decisions.filter(q => q.status !== 'pending').slice(-8).reverse().map(q => this.decision(q, cx)))))
-        .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX · HERDR'))));
+        .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
     const mode = props().mode; const data = snapshot();
+    if (mode === 'visual') return visualForm(this, cx);
+    if (mode === 'toolbar-menu') return toolbarMenu(this, cx);
+    if (mode === 'browser') return browserForm(this, cx);
+    if (mode === 'session-archive' || mode === 'archived-workers' || mode === 'project-remove' || mode === 'archive-delete') return sessionForm(this, cx);
+    if (mode === 'jira-connect' || mode === 'jira-transition') return jiraForm(this, cx);
     if (mode === 'group' || mode === 'project-group') return groupForm(this, cx);
     if (['new-task', 'queue-task', 'move-task', 'connect'].includes(mode)) return extraForm(this, cx);
     const caption = text => div().pt(10).pb(5).text_size(11).text_color(C.muted).child(t(text));
     const frame = v_flex().size_full().p(22).gap(10).bg(C.panel).text_color(C.text).track_focus(this.handle)
-      .on_key_down((e, cx) => { if (e.key === 'escape') { closeOverlay(props().overlay); cx.stop_propagation(); } });
+      .on_key_down((e, cx) => { if (e.key === 'escape') { if (!this.busy) closeOverlay(props().overlay); cx.stop_propagation(); } });
     if (mode === 'help') return frame.child(div().font_bold().text_size(20).child(t('Mulai dari sini')))
       .child(div().text_color(C.lime).text_size(12).child(t('Satu koordinator. Banyak worker. Kamu pegang keputusan.')))
       .child(div().pt(16).text_size(13).child(t('1. Tambahkan folder proyek Git lewat + Proyek.')))
-      .child(div().text_size(13).child(t('2. Buat Koordinator, pilih Claude Code atau Codex.')))
+      .child(div().text_size(13).child(t('2. Buat Koordinator, pilih Claude Code, Codex, atau Gemini CLI.')))
       .child(div().text_size(13).child(t('3. Ketik tugas di terminal, misalnya: “Siapkan worker backend Claude dan frontend Codex untuk proyek ini.”')))
       .child(div().text_size(13).child(t('4. Baca usulan di Inbox, lalu setujui untuk menjalankannya.')))
       .child(div().text_size(13).child(t('5. Klik worker untuk melihat pekerjaan dan menjawab izin provider.')))
       .child(div().pt(15).text_color(C.muted).text_size(11).child(t('Worker memakai worktree dari commit HEAD. Perubahan lokal yang belum dikomit tidak ikut disalin. Files dan Changes membuka file serta diff di worktree yang dipilih.')))
-      .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
-      .child(div().flex_1()).child(btn('close-help', t('Mengerti'), () => closeOverlay(props().overlay), true));
+      .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
+      .child(div().flex_1()).child(btn('close-help', t('Mengerti'), () => { if (!this.busy) closeOverlay(props().overlay); }, true));
     const taskMode = mode === 'task';
-    return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan worker')))
+    return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan agent')))
       .child(div().text_size(11).text_color(C.muted).child(taskMode ? t('Tugas dicatat di board dan dikirim ke sesi worker.') : t('Pilih proyek, provider, dan peran. Setiap worker punya worktree sendiri.')))
       .when(!taskMode, el => el
         .child(caption(t('PROYEK')))
         .child(h_flex().gap(5).flex_wrap().children(data.projects.map(p => btn('project-' + p.id, p.name, (_e, cx) => { this.project = p.id; cx.notify(); }, this.project === p.id))))
         .when(!data.projects.length, el => el.child(btn('dialog-add-project', t('+ Tambahkan proyek dulu'), (_e, cx) => this.addProject(cx))))
         .child(caption('PROVIDER'))
-        .child(h_flex().gap(8).child(btn('provider-claude', 'Claude Code', (_e, cx) => { this.provider = 'claude'; cx.notify(); }, this.provider === 'claude')).child(btn('provider-codex', 'Codex', (_e, cx) => { this.provider = 'codex'; cx.notify(); }, this.provider === 'codex')))
+        .child(h_flex().gap(8).child(btn('provider-claude', 'Claude Code', (_e, cx) => { this.provider = 'claude'; cx.notify(); }, this.provider === 'claude')).child(btn('provider-codex', 'Codex', (_e, cx) => { this.provider = 'codex'; cx.notify(); }, this.provider === 'codex')).child(btn('provider-gemini', 'Gemini CLI', (_e, cx) => { this.provider = 'gemini'; cx.notify(); }, this.provider === 'gemini')))
         .child(caption(t('PERAN')))
         .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
         .child(caption(t('NAMA')))
@@ -298,6 +368,8 @@ export default class Desk extends View {
     if (props()?.screen === 'kanban') return kanbanScreen(this, cx);
     if (props()?.screen === 'summary') return summaryScreen(this, cx);
     if (props()?.screen === 'themes') return themesScreen(this, cx);
+    if (props()?.screen === 'changes') return sourceControlScreen(this, cx);
+    if (props()?.screen === 'jira') return jiraScreen(this, cx);
     if (props()?.mode) return this.dialog(cx);
     const part = props()?.part;
     if (part === 'top') return this.top();

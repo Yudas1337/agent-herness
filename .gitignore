@@ -26,3 +26,5 @@ node_modules/
 !docs/screenshots/*.png
 .preview/
 .publish-auth/
+/Agent Desk.lnk
+/Agent Desk.app/
