@@ -54,7 +54,7 @@ The upstream packaged app supports Apple Silicon; Intel Mac builds require an up
 
 Setup downloads official Herdr app/core binaries, verifies their SHA-256 against official release manifests, creates local configuration, and prepares a starter control-room repository. Setup does not start a model. Binaries, local data, worktrees, and credentials are excluded from Git. Check runtime file readiness with `node scripts/install.mjs --check`.
 
-1. Open **+ → Project** and select a local Git repository with at least one commit.
+1. Open **+ → Project** to create a project from scratch or clone a repository. Choose **Open existing project** to add a local Git repository with at least one commit.
 2. Open **+ → Agent** for Claude, Codex, Antigravity CLI, or Gemini CLI. For a coordinator, select the Coordinator role in the same form or **Agent Desk: Add coordinator** in the command palette.
 3. Read and answer trust/login prompts directly in the provider terminal.
 4. Enter work in the terminal, or create a **Kanban** task, choose **Select worker & run**, and assign a worker.
@@ -65,6 +65,21 @@ Example coordinator request:
 > Propose a Claude backend worker and a Codex frontend worker for this project. Explain their scopes and wait for my decision in Inbox.
 
 Worktrees start from HEAD; uncommitted local changes are excluded. Moving a card updates its tracker stage; **Run** queues execution. Direct terminal conversations follow the provider's behavior and are outside the dashboard's two-task queue limit.
+
+## Create or clone a project
+
+Open **+ → Project** and choose a mode:
+
+- **From scratch** creates a new folder, initializes Git on `main`, writes a README, and creates an initial local commit so workers can start immediately. The repository URL is optional; if supplied, it becomes `origin` without contacting the server.
+- **Clone repository** requires an HTTPS or SSH Git URL and keeps the remote history. A genuinely empty remote gets a README and its first local commit. A populated remote with an invalid default branch reports an error instead of inventing unrelated history.
+
+Enter the **project/folder name** and select the **base folder**. The new folder is created directly beneath it; the destination is shown before creation. You can select an existing sidebar group and a saved Git account profile for an HTTPS URL. SSH uses your existing SSH configuration. Tokens and passwords belong in account profiles rather than URLs.
+
+Existing destination folders are never overwritten. If setup fails after creating a folder, it is retained for inspection/recovery and its path is shown. Creating a project does not start an agent, push code, or create a hosted repository on GitHub/GitLab. Create the hosted repository separately if you want a remote, then supply its Git URL.
+
+The bootstrap commit uses your configured Git author identity where available, with an Agent Desk local identity as fallback. It is unsigned; future commits use your normal Git settings. After creation, select **+ Agent** under the project to start coding.
+
+![Create a new project from scratch in the native app](docs/screenshots/new-project.png)
 
 ## Group repositories in the sidebar
 

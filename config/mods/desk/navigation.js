@@ -68,7 +68,7 @@ export function toolbarMenu(view, cx) {
     .child(row('archives', 'archive', 'Sesi diarsipkan', () => { close(); openForm('archived-workers'); }))
     .child(row('help', 'help', 'Bantuan', () => { close(); openForm('help'); }));
   return frame.child(small(t('TAMBAH')))
-    .child(row('project', 'folder', '+ Proyek', (_e, cx) => view.addProject(cx)))
+    .child(row('project', 'folder', '+ Proyek', (_e, cx) => { close(); view.addProject(cx); }))
     .child(row('worker', 'agents', '+ Agent', () => { close(); openForm('worker'); }))
     .child(row('group', 'folder', '+ Grup', () => { close(); openForm('group'); }));
 }

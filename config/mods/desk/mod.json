@@ -2,6 +2,11 @@
   "place": "none",
   "palette": [
     {
+      "title": "Agent Desk: New project / Clone repository",
+      "command": "desk.project",
+      "words": "project init new scratch clone repository folder"
+    },
+    {
       "title": "Agent Desk: Browser preview",
       "command": "desk.browser",
       "words": "localhost preview browser dev server"

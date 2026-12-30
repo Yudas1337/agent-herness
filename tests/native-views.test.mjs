@@ -12,6 +12,7 @@ export function element() { let node; node = new Proxy({}, {get(_t,key) {
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
+export const InputState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null;
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
@@ -28,6 +29,7 @@ const { extraForm, kanbanScreen } = await import('../config/mods/desk/screens.js
 const { sidebar, groupForm } = await import('../config/mods/desk/groups.js');
 const { sourceControlScreen } = await import('../config/mods/desk/source-control.js');
 const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
+const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
 const { element } = await import(hostURL);
 const snapshot = { decisions: [],
   projects: [{ id: 'p1', name: 'Koordinator' }],
@@ -36,6 +38,22 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('new project forms render init, clone, location, group and account choices in both languages', () => {
+  for(const language of ['en','id'])for(const mode of ['init','clone']) {
+    reset(language);context.props={mode:'project-new'};
+    context.shared['desk.snapshot']={...snapshot,groups:[{id:'g1',name:'Workspace'}]};
+    const current={...view(),newProjectName:{value:()=> 'Fresh app'},projectBase:{value:()=> '/projects'},projectURL:{value:()=> 'https://gitlab.example.invalid/team/app.git'},projectMode:mode,projectAccounts:[{host:'gitlab.example.invalid',profile:'work'}]};
+    assert.doesNotThrow(()=>newProjectForm(current,{}));
+    for(const text of [language==='en'?'NEW PROJECT':'PROYEK BARU','/projects/Fresh app','Workspace','work',language==='en'?'Open existing project':'Buka proyek yang ada'])assert.ok(context.text.includes(text));
+    assert.ok(context.text.includes(language==='en'?(mode==='clone'?'Clone & add':'Create project'):(mode==='clone'?'Clone & tambahkan':'Buat proyek')));
+  }
+});
+
+test('embedded URL credentials are rejected before the create form sends a process argument', () => {
+  let calls=0;const current={projectURL:{value:()=> 'https://user:fixture-secret@github.com/owner/repo.git'},action(){calls++;}};
+  createNewProject(current,{notify(){}});assert.equal(calls,0);assert.match(current.error,/credentials/);assert.ok(!current.error.includes('fixture-secret'));
+});
 test('task forms render with existing tasks in both languages without changing user titles', () => {
   for (const language of ['en', 'id']) for (const mode of ['new-task', 'queue-task', 'move-task', 'connect']) {
     reset(language); context.props = { mode, task: 'task1' };

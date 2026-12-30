@@ -1,4 +1,5 @@
 import { PROVIDERS, providerName } from './provider-catalog.js';
+import { initNewProject, newProjectForm } from './project-create.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from 'gpui-base';
@@ -47,6 +48,7 @@ export default class Desk extends View {
     this.connectionProvider = props()?.provider || 'github';
     this.provider = 'claude'; this.role = props()?.role || 'worker';
     this.project = props()?.project || snapshot().projects[0]?.id || '';
+    initNewProject(this, cx);
     const group = (snapshot().groups || []).find(group => group.id === props()?.group);
     this.name = InputState.new({ placeholder: t(props()?.mode === 'archive-delete' ? 'Ketik nama sesi persis seperti di atas' : props()?.mode === 'group' ? 'Nama grup, misalnya Airpay' : 'Misalnya: backend, frontend, dokumentasi'), value: props()?.mode === 'group' ? group?.name || '' : props()?.title || (this.role === 'coordinator' ? t('Koordinator') : '') });
     this.task = TextareaState.new({ placeholder: t('Tulis tugas dan hasil yang diharapkan…'), rows: 4, value: props()?.description || '' });
@@ -87,6 +89,7 @@ export default class Desk extends View {
           if (command === 'language-en' || command === 'desk.language-en') setLocale('en');
           if (command === 'language-id' || command === 'desk.language-id') setLocale('id');
           if (command === 'browser' || command === 'desk.browser') open('browser');
+          if (command === 'project' || command === 'desk.project') open('project-new');
           if (command === 'help' || command === 'desk.help') open('help');
           if (command === 'worker' || command === 'desk.worker') open('worker');
           if (command === 'group' || command === 'desk.group') open('group');
@@ -226,7 +229,8 @@ export default class Desk extends View {
       finally { this.busy = false; cx.notify(); }
     });
   }
-  addProject(cx) {
+  addProject(cx) { if (!this.busy && !checking()) openForm('project-new'); }
+  addExistingProject(cx) {
     if (this.busy || checking()) return;
     this.busy = true; cx.notify();
     cx.spawn(async cx => {
@@ -320,6 +324,7 @@ export default class Desk extends View {
         .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
+    if (props()?.mode === 'project-new') return newProjectForm(this, cx);
     const mode = props().mode; const data = snapshot();
     if (mode === 'visual') return visualForm(this, cx);
     if (mode === 'toolbar-menu') return toolbarMenu(this, cx);

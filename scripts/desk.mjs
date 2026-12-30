@@ -11,6 +11,7 @@ import { SourceControl } from './source-control.mjs';
 import { JiraVault, JiraService, jiraSite } from './jira.mjs';
 import { startOAuth, oauthStatus } from './jira-oauth.mjs';
 import { ArchiveDeletion } from './archive-deletion.mjs';
+import { NewProjects } from './project-create.mjs';
 import { WorkerSessions } from './sessions.mjs';
 import { summarize } from './summary.mjs';
 import { assignConnection } from './connection-profiles.mjs';
@@ -19,6 +20,7 @@ import { repositoryRemote, syncRepository } from './repository.mjs';
 
 const [command = 'help', input = '{}'] = process.argv.slice(2);
 const help = {
+  'project-create': { mode: 'init|clone', name: 'project and new folder name', baseFolder: 'existing absolute parent folder', url: 'optional HTTPS/SSH origin; required for clone', profile: 'optional saved HTTPS profile', group: 'optional group-id' },
   snapshot: {}, tick: {}, 'add-project': { path: 'absolute git repo', name: 'project name' },
   'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', focus: false },
   propose: { kind: 'start|dispatch', project: 'id for start', provider: 'claude|codex|antigravity|gemini for start', name: 'name for start', worker: 'id for dispatch', task: 'scope' },
@@ -88,7 +90,7 @@ else {
           sync.on('error', () => {}); sync.unref();
         }
         return result;
-      }, 'add-project': () => desk.addProject(payload),
+      }, 'add-project': () => desk.addProject(payload), 'project-create': () => new NewProjects(store, { desk, credentials }).create(payload),
       'group-reorder': () => groups.reorder(payload), 'group-save': () => groups.save(payload), 'group-assign': () => groups.assign(payload), 'group-remove': () => groups.remove(payload),
       'git-status': () => scm.status(payload), 'git-diff': () => scm.diff(payload), 'git-stage': () => scm.stage(payload), 'git-unstage': () => scm.unstage(payload),
       'git-commit': () => scm.commit(payload), 'git-fetch': () => scm.fetch(payload), 'git-push': () => scm.push(payload),
