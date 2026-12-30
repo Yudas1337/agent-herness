@@ -11,7 +11,7 @@ export class WorkerSessions {
     const project = this.store.write(() => {
       const project = this.store.get('projects', p.project);
       if (project.removing && this.ownerAlive(project.removing)) throw Error('Repository removal is already in progress');
-      if (this.store.list('tasks').some(task => task.project === project.id && ['queued', 'sending', 'assigned', 'running'].includes(task.status))) throw Error('Stop or finish active repository tasks first');
+      if (this.store.list('tasks').some(task => task.project === project.id && ['queued', 'sending', 'assigned', 'awaiting_submit', 'running'].includes(task.status))) throw Error('Stop or finish active repository tasks first');
       return this.store.update('projects', project.id, { removing: process.pid });
     });
     let count = 0;
@@ -30,7 +30,7 @@ export class WorkerSessions {
       if (current.archived) return current;
       if (current.status === 'starting' && current.launchPid && (this.ownerAlive(current.launchPid) || Date.now() - Date.parse(current.launchStartedAt || current.created) < 30000)) throw Error('Session launch is in progress; wait before closing it');
       if (current.archiving && (!Number.isInteger(current.archivingPid) || this.ownerAlive(current.archivingPid))) throw Error('Session close is already in progress');
-      if (this.store.list('tasks').some(task => task.worker === current.id && ['queued', 'sending', 'assigned', 'running'].includes(task.status))) throw Error('Stop or finish active tasks before closing this session');
+      if (this.store.list('tasks').some(task => task.worker === current.id && ['queued', 'sending', 'assigned', 'awaiting_submit', 'running'].includes(task.status))) throw Error('Stop or finish active tasks before closing this session');
       if (current.terminal && this.store.list('workers').some(row => row.id !== current.id && !row.archived && row.terminal === current.terminal)) throw Error('Another session references this native terminal');
       return this.store.update('workers', current.id, { archiving: true, archivingPid: process.pid, archivingAt: new Date().toISOString() });
     });

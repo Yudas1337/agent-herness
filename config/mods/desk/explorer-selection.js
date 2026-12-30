@@ -7,6 +7,8 @@ export function revealWorker(snapshot, worker) {
   const collapsed=shared('desk.collapsedGroups')||{};
   if(group&&collapsed[group.id])setShared('desk.collapsedGroups',{...collapsed,[group.id]:false});
   if(shared('desk.expandedProject')!==worker.project)setShared('desk.expandedProject',worker.project);
+  const teams=shared('desk.collapsedCoordinators')||{};
+  if(worker.coordinator&&teams[worker.coordinator])setShared('desk.collapsedCoordinators',{...teams,[worker.coordinator]:false});
   if(shared('desk.selectedWorker')!==worker.id)setShared('desk.selectedWorker',worker.id);
   const old=shared('desk.revealWorker');setShared('desk.revealWorker',{id:worker.id,sequence:(old?.sequence||0)+1});
 }

@@ -14,6 +14,7 @@ import { startOAuth, oauthStatus } from './jira-oauth.mjs';
 import { ArchiveDeletion } from './archive-deletion.mjs';
 import { NewProjects } from './project-create.mjs';
 import { WorkspaceProfiles } from './profiles.mjs';
+import { AgentTeam } from './team.mjs';
 import { workspaceProfile } from './environment.mjs';
 import { SessionRestorer } from './restore-session.mjs';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -31,7 +32,7 @@ const help = {
   'profile-restore': {worker:'imported session-id',useProjectHead:'optional boolean; explicit fallback when original commit is unavailable'},
   'project-create': { mode: 'init|clone', name: 'project and new folder name', baseFolder: 'existing absolute parent folder', url: 'optional HTTPS/SSH origin; required for clone', profile: 'optional saved HTTPS profile', group: 'optional group-id' },
   snapshot: {}, tick: {}, 'add-project': { path: 'absolute git repo', name: 'project name' },
-  'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', focus: false },
+  'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', coordinator:'optional coordinator-id in the same sidebar group', focus: false },
   propose: { kind: 'start|dispatch', project: 'id for start', provider: 'claude|codex|antigravity|gemini for start', name: 'name for start', worker: 'id for dispatch', task: 'scope' },
   ask: { question: 'question', choices: ['A', 'B'], to: 'terminal-id (defaults HC_TERMINAL_ID)' },
   answer: { id: 'decision-id', answer: 'one of the choices' },
@@ -40,6 +41,10 @@ const help = {
   progress: { worker: 'worker-id', phase: 'build|review|ship|docs|other', next: 'next action', report: 'public progress/report' },
   'task-create': { project: 'project-id', worker: 'optional worker-id', title: 'task title', description: 'scope', priority: 'normal|today|urgent', category: 'build|review|ship|docs|other' },
   'task-move': { task: 'task-id', stage: 'backlog|ready|doing|review|done' }, 'task-queue': { task: 'task-id', worker: 'worker-id' },
+  'task-info': {task:'task-id; returns the full scope and instructions'},
+  'coordinator-assign': {worker:'worker-id',coordinator:'coordinator-id or null'},
+  message: {from:'sender-id; inferred from the current terminal when omitted',to:'recipient coordinator-id',text:'public message; never authorizes execution',replyTo:'optional original message-id'},
+  'message-info': {message:'message-id; read public message context'},
   'worker-detail': { worker: 'worker-id' }, summary: { days: '7|14|30' }, connections: {}, 'connection-assign': { project: 'project-id', host: 'saved host', profile: 'account profile name or null for default' }, connect: 'Use @temporary-file only',
   'discard-connection': { file: 'temporary connection file' },
   'repo-info': { project: 'project-id' }, 'repo-sync': { project: 'optional project-id, otherwise all' },
@@ -90,6 +95,7 @@ else {
     const scm = new SourceControl(store, { credentials });
     const jira = new JiraService(store, new JiraVault(path.join(stateDir, 'jira-connections.json')));
     const sessions = new WorkerSessions(store, { invoke: desk.invoke });
+    const team=new AgentTeam(store,{invoke:desk.invoke});
     const archiveDeletion = new ArchiveDeletion(store, { invoke: desk.invoke });
     const profiles = new WorkspaceProfiles(root,{current:workspaceProfile,store,desk,credentials,launch:async id=>{
       const env=environment(id),result=spawnSync(process.execPath,[path.join(root,'scripts','launch.mjs')],{env,cwd:root,encoding:'utf8',windowsHide:true,timeout:30000});
@@ -102,8 +108,10 @@ else {
       'profile-list': () => profiles.list(), 'profile-create': () => profiles.create(payload), 'profile-switch': () => profiles.activate(payload),
       'profile-export': () => profiles.export(payload), 'profile-import': () => profiles.import(payload), 'profile-attach': () => profiles.attach(payload), 'profile-clone': () => profiles.clone(payload),
       'profile-restore': () => new SessionRestorer(store,{invoke:desk.invoke}).restore(payload),
-      snapshot: () => ({...desk.snapshot(),profile:profiles.info()}), tick: () => {
+      'coordinator-assign':()=>team.assign(payload),message:()=>team.message(payload),'message-info':()=>store.get('messages',payload.message),
+      snapshot: () => {team.recoverRelations();return {...desk.snapshot(),profile:profiles.info()};}, tick: () => {
         const result = desk.tick();
+        team.pump();
         if (store.list('jiraSites').some(site => site.autoSync && (!site.lastSyncAttempt || Date.now() - Date.parse(site.lastSyncAttempt) >= site.intervalSeconds * 1000))) {
           const sync = spawn(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'jira-auto-sync'], { env: environment(), cwd: root, detached: true, stdio: 'ignore', windowsHide: true });
           sync.on('error', () => {}); sync.unref();
@@ -135,6 +143,7 @@ else {
       'start-worker': () => desk.startWorker(payload), propose: () => desk.propose(payload), ask: () => desk.ask(payload),
       answer: () => desk.answer(payload), dispatch: () => desk.dispatch(payload), stop: () => desk.stop(payload), restart: () => desk.restart(payload),
       done: () => desk.finish(payload, 'completed'), fail: () => desk.finish(payload, 'error'),
+      'task-info':()=>store.get('tasks',payload.task),
       progress: () => tracker.progress(payload), 'task-create': () => tracker.createTask(payload), 'task-move': () => tracker.moveTask(payload), 'task-queue': () => desk.queueTask(payload),
       'worker-detail': () => tracker.worker(payload), summary: () => summarize({ ...store.snapshot(), events: store.eventsSince(new Date(Date.now() - 32 * 86400000).toISOString()) }, Number(payload.days || 7)),
       'connection-assign': () => assignConnection(store, credentials, payload), connections: () => credentials.list(), connect: () => payload.connection,

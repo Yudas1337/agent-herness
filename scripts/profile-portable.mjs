@@ -6,8 +6,9 @@ import { projectRemote } from '../config/mods/desk/project-fields.js';
 const columns = {
   groups: ['id','name','order','created','updated'],
   projects: ['id','name','group','created','updated','archived','archivedAt','folderName','remote'],
-  workers: ['id','name','provider','role','project','phase','report','next','created','updated','archived','archivedAt','branch','head'],
-  sessionHistory: ['id','name','provider','role','project','phase','report','next','created','updated','archived','archivedAt','branch','head','sessionDeleted'],
+  workers: ['id','name','provider','role','coordinator','project','phase','report','next','created','updated','archived','archivedAt','branch','head'],
+  sessionHistory: ['id','name','provider','role','coordinator','project','phase','report','next','created','updated','archived','archivedAt','branch','head','sessionDeleted'],
+  messages: ['id','from','to','kind','text','status','replyTo','created','updated'],
   tasks: ['id','project','worker','title','description','status','stage','priority','category','summary','created','updated','completedAt'],
   decisions: ['id','kind','question','detail','status','choices','answer','created','updated','proposal','worker'],
   events: ['id','type','entityType','entityId','workerId','projectId','at','fields'],
@@ -41,6 +42,9 @@ export function portableProfile(store, name, preferences = {}) {
     return {...row,folderName:folder,remote:safeRemote(git(row.path,['remote','get-url','origin']) || row.remote || '')};
   });
   for(const table of ['workers','sessionHistory'])rows[table]=rows[table].map(row=>({...row,branch:git(row.cwd,['branch','--show-current']) || row.branch || '',head:git(row.cwd,['rev-parse','HEAD']) || row.head || ''}));
+  const sessionIDs=new Set([...rows.workers,...rows.sessionHistory].map(worker=>worker.id));
+  for(const table of ['workers','sessionHistory'])rows[table]=rows[table].map(worker=>({...worker,...(worker.coordinator&&!sessionIDs.has(worker.coordinator)?{coordinator:null}:{})}));
+  rows.messages=rows.messages.filter(item=>sessionIDs.has(item.from)&&sessionIDs.has(item.to));
   rows.decisions=rows.decisions.map(row=>({...row,worker:row.worker||[...rows.workers,...rows.sessionHistory].find(worker=>row.to&&(worker.terminal===row.to||worker.historyTerminal===row.to))?.id}));
   const payload={format:'agent-desk-profile',version:1,name,exportedAt:new Date().toISOString(),preferences,records:rows};
   return validatePortable(payload);
@@ -76,7 +80,9 @@ export function validatePortable(value) {
     if(!projects.has(worker.project)||!['claude','codex','gemini','antigravity'].includes(worker.provider)||!['worker','coordinator'].includes(worker.role||'worker')||typeof worker.name!=='string')throw Error('Invalid profile session');
     if(worker.head&&!/^[a-f0-9]{40,64}$/i.test(worker.head))throw Error('Invalid saved session commit');
     if(worker.branch&&(worker.branch.length>240||/[\x00-\x20~^:?*\[\\]/.test(worker.branch)||worker.branch.includes('..')||worker.branch.startsWith('-')))throw Error('Invalid saved session branch');
+    if(worker.coordinator&&(worker.role==='coordinator'||![...records.workers,...records.sessionHistory].some(row=>row.id===worker.coordinator&&row.role==='coordinator')))throw Error('Invalid session coordinator');
   }
+  for(const item of records.messages)if(!workers.has(item.from)||!workers.has(item.to)||typeof item.text!=='string')throw Error('Invalid public message');
   for(const task of records.tasks)if(!projects.has(task.project)||task.worker&&!workers.has(task.worker))throw Error('Profile task references an unknown project or session');
   const preferences={};
   if(['en','id'].includes(value.preferences?.locale))preferences.locale=value.preferences.locale;
@@ -90,8 +96,9 @@ export function importRecords(store, payload) {
       let data={...row};
       if(table==='projects')data={...data,path:null,needsSetup:true};
       if(table==='workers'||table==='sessionHistory')data={...data,role:data.role||'worker',cwd:null,terminal:null,space:null,tab:null,status:data.archived?'archived':'offline',observed:'offline',imported:true,needsRestore:!data.archived};
-      if(table==='tasks'&&['queued','sending','assigned','running'].includes(data.status))data={...data,previousStatus:data.status,status:'backlog',stage:'backlog'};
+      if(table==='tasks'&&['queued','sending','assigned','awaiting_submit','running'].includes(data.status))data={...data,previousStatus:data.status,status:'backlog',stage:'backlog'};
       if(table==='decisions'&&['pending','resolving'].includes(data.status))data={...data,status:'interrupted'};
+      if(table==='messages'&&['queued','sending','awaiting_submit'].includes(data.status))data={...data,status:'interrupted'};
       if(!Object.hasOwn(columns,table))throw Error('Invalid profile table');
       store.db.prepare(`INSERT INTO ${table} VALUES (?, ?)`).run(data.id,JSON.stringify(data));
     }

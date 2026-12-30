@@ -6,13 +6,14 @@ import { root, worktreeDir } from './environment.mjs';
 import { inspectRepo, createWorktree } from './git.mjs';
 import { gitCommand } from './git-command.mjs';
 import { pathKey } from './platform.mjs';
+import {sessionTabName} from './ui-language.mjs';
 export class SessionRestorer {
   constructor(store,{invoke,worktrees=worktreeDir}={}){this.store=store;this.invoke=invoke;this.worktrees=worktrees;}
   restore(p){
     if(p.useProjectHead!==undefined&&typeof p.useProjectHead!=='boolean')throw Error('Invalid restore choice');
     const worker=this.store.get('workers',p.worker);if(!worker.needsRestore||worker.archived)throw Error('This session does not need restoration');
     const project=this.store.get('projects',worker.project);if(project.needsSetup||!project.path||project.archived)throw Error('Connect or clone this project before restoring its session');
-    if(this.store.list('tasks').some(task=>task.worker===worker.id&&['queued','sending','assigned','running'].includes(task.status)))throw Error('Resolve active tasks before restoring this session');
+    if(this.store.list('tasks').some(task=>task.worker===worker.id&&['queued','sending','assigned','awaiting_submit','running'].includes(task.status)))throw Error('Resolve active tasks before restoring this session');
     const repo=inspectRepo(project.path);
     const git=args=>spawnSync(gitCommand(),['-c','core.fsmonitor=false','-C',repo.path,...args],{encoding:'utf8',windowsHide:true,timeout:10000,stdio:['ignore','pipe','pipe']});
     let reference='HEAD';
@@ -26,7 +27,7 @@ export class SessionRestorer {
       const reuse=worker.restorePrepared&&cwd&&existsSync(cwd)&&pathKey(path.dirname(cwd))===pathKey(this.worktrees)&&git(['worktree','list','--porcelain','-z']).stdout.split('\0').some(row=>row.startsWith('worktree ')&&pathKey(row.slice(9))===pathKey(cwd));
       if(!reuse){const suffix=randomUUID().slice(0,8);cwd=path.join(this.worktrees,suffix);createWorktree(repo.path,cwd,'desk/restore-'+suffix,reference);}
       this.store.update('workers',worker.id,{cwd,restorePrepared:true,restoredFromProfile:true});
-      const reply=this.invoke('app',['do','space.new',JSON.stringify({name:worker.name,folder:cwd,tab:worker.role==='coordinator'?'Koordinator':'Worker',argv:[process.execPath,path.join(root,'scripts','agent.mjs'),worker.provider,worker.role||'worker',worker.id],focus:true})]);
+      const reply=this.invoke('app',['do','space.new',JSON.stringify({name:worker.name,folder:cwd,tab:sessionTabName(worker.role),argv:[process.execPath,path.join(root,'scripts','agent.mjs'),worker.provider,worker.role||'worker',worker.id],focus:true})]);
       if(!/^t[a-z0-9]+$/.test(reply.terminal||''))throw Error('Native session start was not confirmed');
       return this.store.update('workers',worker.id,{terminal:reply.terminal,space:reply.space,tab:reply.tab,status:'ready',observed:'offline',needsRestore:false,imported:false,restorePid:null,error:null});
     }catch(error){this.store.update('workers',worker.id,{status:'error',restorePid:null,error:error.message});throw error;}

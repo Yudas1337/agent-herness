@@ -2,9 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos', 'groups', 'jiraSites', 'jiraIssues', 'sessionHistory']);
+const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos', 'groups', 'jiraSites', 'jiraIssues', 'sessionHistory', 'messages']);
 const tracked = new Set(['workers', 'tasks', 'decisions']);
-const publicFields = ['name', 'provider', 'role', 'status', 'observed', 'title', 'phase', 'next', 'report', 'summary', 'priority', 'category', 'stage', 'question', 'answer', 'error'];
+const publicFields = ['name', 'provider', 'role', 'coordinator', 'status', 'observed', 'title', 'phase', 'next', 'report', 'summary', 'priority', 'category', 'stage', 'question', 'answer', 'error'];
 
 export class DeskStore {
   constructor(file) {
@@ -101,7 +101,7 @@ export class DeskStore {
     this.db.exec('BEGIN IMMEDIATE');
     try {
       const task = this.get('tasks', id);
-      const active = this.list('tasks').filter(t => ['assigned', 'sending', 'running'].includes(t.status));
+      const active = this.list('tasks').filter(t => ['assigned', 'sending', 'awaiting_submit', 'running'].includes(t.status));
       if (task.status !== 'queued' || active.length >= 2 || active.some(t => t.worker === task.worker)) throw Error('Antrean masih menunggu slot');
       const value = this.update('tasks', id, { status: 'sending' });
       this.db.exec('COMMIT'); return value;

@@ -24,5 +24,5 @@ export function assertResetSafe(result, tasks = []) {
     if (!Array.isArray(terminals)) throw Error();
   } catch { throw Error('Tidak dapat memeriksa sesi uji. Pembukaan ulang dibatalkan agar pekerjaan tidak terputus.'); }
   const protectedSession = t => nativeStatus(t) === 'working' || (nativeStatus(t) === 'blocked' && t.status?.msg !== 'trust this folder');
-  if (terminals.some(protectedSession) || tasks.some(t => ['assigned', 'sending', 'running'].includes(t.status))) throw Error('Ada agent sedang bekerja atau menunggu izin tugas. Selesaikan sesi tersebut sebelum membuka ulang sesi uji.');
+  if (terminals.some(protectedSession) || tasks.some(t => ['assigned', 'sending', 'awaiting_submit', 'running'].includes(t.status))) throw Error('Ada agent sedang bekerja atau menunggu izin tugas. Selesaikan sesi tersebut sebelum membuka ulang sesi uji.');
 }

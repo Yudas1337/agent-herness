@@ -34,6 +34,7 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Account profiles** | Multiple GitHub/GitLab credentials on the same host, bound separately to each repository. |
 | **Workspace profiles** | Separate local workspaces with profile switching and portable JSON export/import for projects and saved session records. |
 | **Agent tabs** | Open several agent sessions across repositories, pin favorites to the left, and close/reopen tabs without archiving sessions. Explorer expands the selected agent's repository. |
+| **Agent teams** | Assign workers to coordinators in their sidebar group, view nested teams, and queue public messages between coordinators across providers. |
 
 Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
@@ -93,6 +94,36 @@ Click an agent in Explorer to open its tab. Tabs collect sessions from different
 Selecting an agent expands its containing group and repository. Other repositories stay collapsed; click a repository header to open or close it manually. Tab and pin choices are saved locally within the workspace.
 
 ![Pinned agent tabs and selected repository in Explorer](docs/screenshots/worker-tabs.png)
+
+## Teams and coordinator messages
+
+Choose a coordinator when creating a worker, or select an existing worker and open **Assign coordinator**. The picker lists coordinators whose repositories belong to the same sidebar group. Approved coordinator proposals retain the proposing coordinator as the worker's parent. Existing sessions can recover that relationship from unambiguous resolved proposal history; otherwise assign it explicitly.
+
+Explorer nests workers below their coordinator when both belong to the same repository. Workers assigned across repositories in one group stay under their own repository and show the coordinator's name. Team branches collapse independently and reopen when you select a child session.
+
+Status badges use filled colors: **green** for Working, **cyan** for Idle, **lime** for Done, **orange** for decisions or pending submission, **red** for errors, and **gray** for Offline. Colors follow the selected palette.
+
+![Nested teams and filled status badges](docs/screenshots/nested-workers.png)
+
+Open **Message coordinator** on a coordinator card or details panel to choose another coordinator and queue public context. The recipient may use a different provider or project group. Delivery waits until the recipient is idle and logged in. Workers can report to their own assigned coordinator; tracked task completion also queues a public result for that coordinator.
+
+Agents can use their App CLI with a JSON file:
+
+```json
+{
+  "from": "sender-worker-id",
+  "to": "recipient-coordinator-id",
+  "text": "Please review the public API contract and report any compatibility issues."
+}
+```
+
+Run `node scripts/desk.mjs message @message.json` from the installation folder, using the profile-specific App CLI shown in the agent's instructions. A replying coordinator may include `replyTo` with the original message ID. Messages are reference context, not user authorization to start tasks, push, merge, or deploy. They do not transfer private CLI conversations. Agents are instructed to reply only when useful and avoid acknowledgement loops.
+
+### Automatic task submission
+
+Task delivery sends a short task reference; the worker reads the full scope through `task-info`. This avoids large multiline pastes in the composer. The dashboard checks Herdr's submission result: a stalled send becomes **Submit pending**, rather than incorrectly appearing as a running task.
+
+When the recipient remains a recognized idle provider on the same turn and its visible composer exactly matches that task reference, the monitor can make one guarded key attempt to complete submission. Codex receives a Right boundary key before Enter. Text is never pasted again automatically. An edited, hidden, ambiguous, or permission-blocked composer stays pending for inspection. Uncertain outcomes are not retried. This addresses a reported [Windows Codex input issue](https://github.com/herdrdev/herdr-core/issues/661); real provider sessions may still require inspection when terminal state cannot be established. Existing tasks with an unknown earlier delivery outcome are not automatically resubmitted.
 
 ## Create or clone a project
 

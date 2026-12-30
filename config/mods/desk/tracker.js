@@ -1,4 +1,5 @@
 import { providerIcon } from './provider-icons.js';
+import {statusBadge} from './worker-status.js';
 import { t } from './i18n.js';
 import { div } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
@@ -33,6 +34,7 @@ export function workerPanel(view, cx) {
       .when(Boolean(worker), el => el
         .child(h_flex().gap(6).flex_wrap()
           .child(button('worker-copy-context', t('Salin handoff'), (_e, cx) => view.copyContext(cx, worker.id)))
+          .when(!worker.archived,el=>el.child(button('worker-team',t(worker.role==='coordinator'?'Pesan koordinator':'Atur koordinator'),()=>openForm(worker.role==='coordinator'?'agent-message':'worker-coordinator',{worker:worker.id}))))
           .when(Boolean(worker.needsRestore),el=>el.child(button('worker-restore',t('Pulihkan sesi'),()=>openForm('profile-restore',{worker:worker.id}),true)))
           .when(!worker.archived && !worker.needsRestore && ['offline','error'].includes(worker.observed || worker.status), el => el.child(button('worker-retry', t('Coba lagi / Mulai'), (_e, cx) => view.action(cx, 'restart', { worker: worker.id }), true)))
           .when(!worker.archived, el => el.child(button('worker-archive', t('Tutup & arsipkan'), () => openForm('session-archive', { worker: worker.id }))))
@@ -42,7 +44,7 @@ export function workerPanel(view, cx) {
           .child(section(t('01 / LAPORAN TERAKHIR'), C.cyan))
           .child(blank(latest || t('Belum ada laporan'), worker?.next ? t('Berikutnya: ') + worker.next : t('Laporan publik dari worker akan tampil di sini.'))))
         .when(tab === 'summary', el => el
-          .child(h_flex().gap(5).child(providerIcon(worker?.provider)).child(tag(worker?.provider?.toUpperCase(), worker?.provider === 'claude' ? C.purple : C.cyan)).child(tag(t(PHASE[worker?.phase || 'build']) || t('BIKIN'))).child(tag(t(STATUS[worker?.observed]) || t('SESI'), C.orange)))
+          .child(h_flex().gap(5).child(providerIcon(worker?.provider)).child(tag(worker?.provider?.toUpperCase(), worker?.provider === 'claude' ? C.purple : C.cyan)).child(tag(t(PHASE[worker?.phase || 'build']) || t('BIKIN'))).child(statusBadge(worker?.observed||worker?.status)))
           .child(section(t('02 / TUGAS'), C.purple))
           .children(tasks.slice(-5).reverse().map(task => v_flex().p(10).gap(6).bg(C.card).border_l(2).border_color(C.purple).child(div().text_size(11).child(task.title)).child(tag(t(TASK_STATUS[task.status] || task.status), task.status === 'completed' ? C.lime : C.cyan))))
           .when(!tasks.length, el => el.child(small(t('Belum ada tugas tercatat.'))))

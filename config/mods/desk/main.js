@@ -5,6 +5,10 @@ import { selectedAgentProject } from './agent-projects.js';
 import { initProfiles, profileForm } from './profiles.js';
 import { focusedWorker, revealWorker, revealIndex } from './explorer-selection.js';
 import { workerTabs, pinWorkerTab, closeWorkerTab } from './worker-tabs.js';
+import { workerBranches } from './worker-tree.js';
+import { workerBranch } from './worker-card.js';
+import { initTeam, teamForm } from './team-ui.js';
+import {coordinatorsForProject} from './team-options.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
@@ -54,6 +58,7 @@ export default class Desk extends View {
     this.provider = 'claude'; this.role = props()?.role || 'worker';
     this.project = props()?.project || snapshot().projects[0]?.id || '';
     initProfiles(this, cx);
+    initTeam(this,cx);this.coordinator=null;
     if(props()?.part === 'side')this.sidebarScroll=ScrollHandle.new();
     initAgentPicker(this, snapshot());
     initNewProject(this, cx);
@@ -266,15 +271,7 @@ export default class Desk extends View {
           .child(h_flex().px(6).py(6).gap(6).items_center().child(div().id('toggle-project-' + project.id).cursor_pointer().on_click(() => setShared('desk.expandedProject', shared('desk.expandedProject') === project.id ? null : project.id)).text_color(C.muted).child(shared('desk.expandedProject') === project.id ? '▾' : '▸')).child(div().flex_1().min_w(0).font_semibold().text_size(12).truncate().cursor_pointer().on_mouse_down('left', (event, cx) => { startProjectDrag(this, project, event); cx.stop_propagation(); }).tooltip(t('Tarik nama repo ke grup untuk memindahkan.')).on_click(() => { if(this.suppressProjectClick === project.id) { this.suppressProjectClick = null; return; } setShared('desk.expandedProject', shared('desk.expandedProject') === project.id ? null : project.id); }).child(project.name))
             .child(div().id('project-group-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('project-group', { project: project.id })).tooltip(t('PINDAHKAN KE GRUP')).child('⋯'))
             .child(div().id('add-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('worker', { project: project.id })).child('+')))
-          .when(shared('desk.expandedProject') === project.id, el => el.children(workers.filter(w => w.project === project.id).map(w => {
-            const task = data.tasks.filter(t => t.worker === w.id).at(-1);
-            return v_flex().id('worker-' + w.id).p(10).gap(6).rounded(0).bg(w.selected ? C.selected : C.panel).border_l(2).border_color(w.selected ? C.lime : C.line).cursor_pointer().hover(s => s.bg(C.hover)).on_click(() => showWorker(w))
-              .child(h_flex().gap(6).items_center().child(providerIcon(w.provider)).child(div().flex_1().font_semibold().text_size(12).truncate().child(w.name)).child(div().text_color(colorFor(w.status)).text_size(9).child('●')))
-              .child(button('session-menu-' + w.id, t('Tutup & arsipkan'), (event, cx) => { cx.stop_propagation(); openForm('session-archive', { worker: w.id }); }))
-              .child(h_flex().pl(15).gap(6).items_center().child(providerIcon(w.provider).size(14)).child(div().text_size(10).text_color(C.muted).child(t(`${providerName(w.provider)}${w.role === 'coordinator' ? t(' · koordinator') : ''}`))))
-              .child(h_flex().gap(4).child(badge(t(PHASE[w.phase || 'build']), C.purple)).child(badge(t(statusNames[w.status]), colorFor(w.status))))
-              .child(div().text_size(10).text_color(C.muted).truncate().child(w.next || task?.title || w.error || (w.status === 'offline' ? t('Buka sesi untuk melihat login / error') : t('Menunggu tugas'))));
-          }))), this);
+          .when(shared('desk.expandedProject') === project.id, el => el.children(workerBranches(workers,project.id).map(branch=>workerBranch(data,branch)))), this);
   }
   tabs() {
     const current = spaces().find(s => s.active);
@@ -348,6 +345,7 @@ export default class Desk extends View {
         .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
+    if (['worker-coordinator','agent-message'].includes(props()?.mode)) return teamForm(this,cx);
     if (['profiles','profile-project','profile-restore'].includes(props()?.mode)) return profileForm(this,cx);
     if (props()?.mode === 'project-new') return newProjectForm(this, cx);
     const mode = props().mode; const data = snapshot();
@@ -383,6 +381,9 @@ export default class Desk extends View {
           .when(this.provider === 'antigravity', el => el.child(small(t('Masuk memakai akun Google di terminal Antigravity.'))))
           .child(caption(t('PERAN')))
           .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
+          .when(this.role!=='coordinator',el=>el.child(caption(t('KOORDINATOR'))).child(h_flex().gap(6).flex_wrap()
+            .child(btn('agent-no-coordinator',t('Tanpa koordinator'),(_e,cx)=>{this.coordinator=null;cx.notify();},!this.coordinator))
+            .children(coordinatorsForProject(data,selectedProject.id).map(row=>btn('agent-coordinator-'+row.id,row.name,(_e,cx)=>{this.coordinator=row.id;cx.notify();},this.coordinator===row.id)))))
           .child(caption(t('NAMA')))
           .child(Input.new(this.name).h(36).px(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12)))
         .when(!taskMode && !selectedProject && !this.agentChoosingGroup && Boolean(this.agentGroup), el => el.child(small(t('Pilih proyek untuk melanjutkan.'))))
@@ -392,7 +393,7 @@ export default class Desk extends View {
         .child(btn('dialog-submit', this.busy ? t('Memproses…') : taskMode ? t('Kirim tugas') : t('Mulai sesi'), (_e, cx) => {
           if (this.busy) return;
           if (taskMode) this.action(cx, 'dispatch', { worker: props().worker, task: this.task.value() }, true);
-          else { const project = selectedAgentProject(this, snapshot()); if (project) this.action(cx, 'start-worker', { name: this.name.value(), project: project.id, provider: this.provider, role: this.role, focus: true }, true); }
+          else { const project = selectedAgentProject(this, snapshot()); if (project) this.action(cx, 'start-worker', { name: this.name.value(), project: project.id, provider: this.provider, role: this.role, coordinator:this.role==='coordinator'?null:this.coordinator, focus: true }, true); }
         }, true).when(this.busy || !taskMode && !selectedProject, el => el.opacity(0.5))));
   }
   render(cx) {

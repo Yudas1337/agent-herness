@@ -69,7 +69,7 @@ export function sessionForm(view, cx) {
       .when(!rows.length, el => el.child(blank(t('Belum ada sesi diarsipkan')))))
     .child(button('archived-close', t('TUTUP'), () => closeOverlay(p.overlay)));
   }
-  const active = snapshot.tasks.filter(task => task.worker === worker?.id && ['queued', 'sending', 'assigned', 'running'].includes(task.status));
+  const active = snapshot.tasks.filter(task => task.worker === worker?.id && ['queued', 'sending', 'assigned', 'awaiting_submit', 'running'].includes(task.status));
   return frame.child(div().text_size(20).font_semibold().child(t('TUTUP & ARSIPKAN SESI')))
     .child(div().text_size(14).font_semibold().child(worker?.name || '—'))
     .child(tag(worker?.provider || '—', C.purple))

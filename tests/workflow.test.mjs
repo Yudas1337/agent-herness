@@ -25,7 +25,8 @@ test('a proposal runs no command until approved; repeated approval cannot duplic
   desk.answer({ id: q.id, answer: 'approve' });
   assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
   assert.equal(calls.at(-1).target, 'hc');
-  assert.match(calls.at(-1).args.at(-1), /Fix "login"; keep literal text/);
+  assert.match(calls.at(-1).args.at(-1), /task-info/);
+  assert.equal(s.list('tasks')[0].title,'Fix "login"; keep literal text');
   assert.throws(() => desk.answer({ id: q.id, answer: 'approve' }));
   assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
   s.close();
@@ -38,6 +39,15 @@ test('a rejection cannot dispatch a worker and invalid proposals are rejected', 
   desk.answer({ id: q.id, answer: 'reject' });
   assert.equal(calls.length, 0);
   assert.equal(s.get('decisions', q.id).status, 'rejected'); s.close();
+});
+
+test('approved coordinator proposals assign the worker and queue the coordinator result without a raw paste',()=>{
+  const {s,desk,calls}=fixture();try{
+    const coordinator=s.add('workers',{name:'Lead',role:'coordinator',terminal:'t1'}),worker=s.add('workers',{name:'Architect',role:'worker',terminal:'t2'});
+    const proposal=desk.propose({kind:'dispatch',worker:worker.id,task:'Write the plan',to:'t1'});assert.equal(proposal.proposal.coordinator,coordinator.id);
+    desk.answer({id:proposal.id,answer:'approve'});assert.equal(s.get('workers',worker.id).coordinator,coordinator.id);
+    assert.equal(calls.filter(call=>call.args[0]==='send').length,1);assert.equal(s.list('messages')[0].kind,'notice');
+  }finally{s.close();}
 });
 test('failed delivery is visible, never retried by replaying the approval', () => {
   const { s } = fixture();
@@ -66,6 +76,39 @@ test('a task waits in the queue while the terminal is a shell, then sends only a
   ready = true; desk.pump();
   assert.equal(sends.length, 1); assert.equal(s.get('tasks', task.id).status, 'running');
   desk.pump(); assert.equal(sends.length, 1); s.close();
+});
+
+test('a stalled send stays pending and finishes only its exact composer draft without pasting twice',()=>{
+  const {s}=fixture();const calls=[];let prompt='',state='idle';
+  const desk=new Desk(s,{invoke:(_target,args)=>{
+    calls.push(args);
+    if(args[0]==='get')return {state:'live',reported:true,status:state,turn:4,foreground:{name:'codex.exe'}};
+    if(args[0]==='send'){prompt=args[2];return {started:false,turn:4};}
+    if(args[0]==='read')return {text:'Previous output\n\n› '+prompt+'\n\n  gpt-6 · 99% context left'};
+    if(args[0]==='keys'){state='working';return {turn:4,status:'working'};}
+  }});
+  const worker=s.add('workers',{terminal:'t23',provider:'codex',role:'worker'});
+  const task=desk.dispatch({worker:worker.id,task:'Write the API plan'});
+  assert.equal(task.status,'awaiting_submit');desk.pump();
+  assert.equal(calls.filter(args=>args[0]==='send').length,1);
+  assert.deepEqual(calls.find(args=>args[0]==='keys'),['keys','t23','right','enter']);
+  assert.equal(s.get('tasks',task.id).status,'running');desk.pump();
+  assert.equal(calls.filter(args=>args[0]==='keys').length,1);s.close();
+});
+
+test('stalled delivery never presses keys into edited drafts, permissions, shells or an already started turn',()=>{
+  for(const reason of ['edited','blocked','shell','working']){
+    const {s}=fixture();let sent=false,prompt='';const keys=[];
+    const desk=new Desk(s,{invoke:(_target,args)=>{
+      if(args[0]==='get')return {state:'live',reported:true,status:sent&&reason==='blocked'?'blocked':sent&&reason==='working'?'working':'idle',turn:1,foreground:{name:sent&&reason==='shell'?'powershell.exe':'codex.exe'}};
+      if(args[0]==='send'){sent=true;prompt=args[2];return {started:false,turn:1};}
+      if(args[0]==='read')return {text:'› '+prompt+(reason==='edited'?' user edit':'')+'\n\n gpt-6 · 90% context left'};
+      if(args[0]==='keys')keys.push(args);
+    }});
+    const worker=s.add('workers',{terminal:'t24',provider:'codex',role:'worker'});
+    const task=desk.dispatch({worker:worker.id,task:'Review'});desk.pump();assert.equal(keys.length,0);
+    assert.equal(s.get('tasks',task.id).status,reason==='working'?'running':'awaiting_submit');s.close();
+  }
 });
 
 test('questions and coordinator notifications never paste text into an idle shell', () => {
@@ -161,7 +204,8 @@ test('Kanban queue includes scope, runs once, and completion updates the public 
   const w = s.add('workers', { project: p.id, role: 'worker', terminal: 't17' });
   const t = new Tracker(s).createTask({ project: p.id, title: 'Build login', description: 'Preserve access rules and run tests' });
   desk.queueTask({ task: t.id, worker: w.id });
-  assert.match(calls.find(c => c.args[0] === 'send').args.at(-1), /Preserve access rules and run tests/);
+  assert.match(calls.find(c => c.args[0] === 'send').args.at(-1), /task-info/);
+  assert.equal(s.get('tasks',t.id).description,'Preserve access rules and run tests');
   assert.throws(() => desk.queueTask({ task: t.id, worker: w.id }));
   assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
   desk.finish({ task: t.id, summary: 'Done; checks passed' }, 'completed');

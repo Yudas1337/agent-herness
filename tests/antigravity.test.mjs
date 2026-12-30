@@ -30,6 +30,7 @@ test('the real agent wrapper starts a configured Antigravity executable without 
   const fixture=mkdtempSync(path.join(os.tmpdir(),'desk-agy-wrapper-'));
   cpSync(path.join(root,'scripts'),path.join(fixture,'scripts'),{recursive:true});
   const ui=path.join(fixture,'config','mods','desk');mkdirSync(ui,{recursive:true});cpSync(path.join(root,'config','mods','desk','provider-colors.js'),path.join(ui,'provider-colors.js'));
+  cpSync(path.join(root,'config','mods','desk','team-options.js'),path.join(ui,'team-options.js'));
   writeFileSync(path.join(fixture,'package.json'),'{"type":"module"}');
   const stub=path.join(fixture,'fake-agy.mjs');writeFileSync(stub,"console.log(JSON.stringify({args:process.argv.slice(2),providerHome:process.env.CODEX_HOME}));");
   mkdirSync(path.join(fixture,'config-base'));writeFileSync(path.join(fixture,'config-base','runtime.json'),JSON.stringify({ownerProfile:fixture,providers:{antigravity:{command:process.execPath,args:[stub]}}}));

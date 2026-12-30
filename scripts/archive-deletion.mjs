@@ -13,7 +13,7 @@ export class ArchiveDeletion {
   target(id) {
     const worker = this.store.list('workers').find(row => row.id === id) || this.store.get('sessionHistory', id);
     if (!worker.archived) throw Error('Only archived sessions can be permanently deleted');
-    if (this.store.list('tasks').some(task => task.worker === id && ['queued','sending','assigned','running'].includes(task.status))) throw Error('Active tasks block permanent deletion');
+    if (this.store.list('tasks').some(task => task.worker === id && ['queued','sending','assigned','awaiting_submit','running'].includes(task.status))) throw Error('Active tasks block permanent deletion');
     return worker;
   }
   native(worker) {
@@ -111,7 +111,7 @@ export class ArchiveDeletion {
       this.store.write(() => {
         if (p.session) {
           if (!p.history) {
-            const retained = Object.fromEntries(['name','provider','project','created','archivedAt','report','next','cwd','worktreeRemovedAt'].filter(key => worker[key] !== undefined).map(key => [key, worker[key]]));
+            const retained = Object.fromEntries(['name','provider','role','coordinator','project','created','archivedAt','report','next','cwd','worktreeRemovedAt'].filter(key => worker[key] !== undefined).map(key => [key, worker[key]]));
             this.store.put('sessionHistory', worker.id, { ...retained, historyTerminal: worker.historyTerminal || worker.terminal || null, archived: true, sessionDeleted: true, terminal: null, ...(folderRemoved ? { worktreeRemovedAt: new Date().toISOString() } : {}) });
           }
           this.store.remove('workers', worker.id);
@@ -121,9 +121,11 @@ export class ArchiveDeletion {
           const taskIds = new Set(this.store.list('tasks').filter(task => task.worker === worker.id).map(task => task.id));
           const historyTerminal = worker.historyTerminal || worker.terminal;
           const decisionIds = new Set(this.store.list('decisions').filter(decision => decision.proposal?.worker === worker.id || historyTerminal && decision.to === historyTerminal).map(decision => decision.id));
+          const messageIds=new Set(this.store.list('messages').filter(item=>item.from===worker.id||item.to===worker.id).map(item=>item.id));
           for (const id of taskIds) this.store.remove('tasks', id);
           for (const id of decisionIds) this.store.remove('decisions', id);
-          for (const row of this.store.list('events')) if (row.workerId === worker.id || row.entityId === worker.id || taskIds.has(row.entityId) || decisionIds.has(row.entityId)) this.store.remove('events', row.id);
+          for(const id of messageIds)this.store.remove('messages',id);
+          for (const row of this.store.list('events')) if (row.workerId === worker.id || row.entityId === worker.id || taskIds.has(row.entityId) || decisionIds.has(row.entityId)||messageIds.has(row.entityId)) this.store.remove('events', row.id);
           for (const row of this.store.list('usage')) if (row.worker === worker.id || row.workerId === worker.id) this.store.remove('usage', row.id);
         }
       });

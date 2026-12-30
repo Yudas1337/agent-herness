@@ -19,7 +19,7 @@ export function initAgentProjectChoice(view, snapshot, projectId, groupId) {
   view.agentChoosingGroup = !view.agentGroup;
 }
 export function chooseAgentGroup(view, id) {
-  view.agentGroup = id; view.agentChoosingGroup = false; view.project = '';
+  view.agentGroup = id; view.agentChoosingGroup = false; view.project = '';view.coordinator=null;
   view.agentProjectSearch?.set_value('');
   view.error = '';
 }

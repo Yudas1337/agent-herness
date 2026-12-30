@@ -12,7 +12,7 @@ export function element() { let node; node = new Proxy({}, {get(_t,key) {
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
-export const InputState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
+export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
@@ -32,6 +32,10 @@ const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
 const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
 const { profileForm } = await import('../config/mods/desk/profiles.js');
+const {workerBranches}=await import('../config/mods/desk/worker-tree.js');
+const {workerBranch}=await import('../config/mods/desk/worker-card.js');
+const {teamForm}=await import('../config/mods/desk/team-ui.js');
+const {statusColor}=await import('../config/mods/desk/worker-status.js');
 const { focusedWorker, revealWorker, revealIndex } = await import('../config/mods/desk/explorer-selection.js');
 const { workerTabs, pinWorkerTab, closeWorkerTab } = await import('../config/mods/desk/worker-tabs.js');
 const { element } = await import(hostURL);
@@ -42,6 +46,28 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('worker trees nest explicit team members once and keep unrelated repositories separate',()=>{
+  const workers=[{id:'a',name:'Lead',role:'coordinator',project:'p1'},{id:'b',name:'Architect',role:'worker',project:'p1',coordinator:'a'},{id:'c',role:'worker',project:'p2',coordinator:'a'},{id:'d',project:'p1',role:'worker'}];
+  const tree=workerBranches(workers,'p1');assert.deepEqual(tree.map(row=>row.worker.id),['a','d']);assert.deepEqual(tree[0].children.map(row=>row.id),['b']);
+  assert.deepEqual(workerBranches(workers,'p2').map(row=>row.worker.id),['c']);
+  for(const language of ['en','id']){
+    reset(language);workerBranch({...snapshot,workers},tree[0]);assert.ok(context.text.includes('Lead'));assert.ok(context.text.includes('Architect'));
+    context.shared['desk.collapsedCoordinators']={a:true};context.text=[];workerBranch({...snapshot,workers},tree[0]);assert.ok(!context.text.includes('Architect'));
+    context.props={mode:'agent-message',worker:'a'};context.shared['desk.snapshot']={...snapshot,workers:[...workers,{id:'e',name:'Other lead',role:'coordinator'}],messages:[{from:'a',to:'e',text:'Public contract',status:'sent'}]};
+    assert.doesNotThrow(()=>teamForm({...view(),teamMessage:{},teamRecipient:'e'},{}));assert.ok(context.text.includes('Public contract'));
+  }
+});
+
+test('assigning a coordinator lists only the worker project group and translates every dialog control',()=>{
+  for(const language of ['en','id']){
+    reset(language);context.props={mode:'worker-coordinator',worker:'w1'};
+    context.shared['desk.snapshot']={...snapshot,groups:[{id:'g1'},{id:'g2'}],projects:[{id:'p1',group:'g1'},{id:'p2',group:'g1'},{id:'p3',group:'g2'}],workers:[snapshot.workers[0],{id:'lead1',name:'Same group lead',project:'p2',role:'coordinator'},{id:'lead2',name:'Other group lead',project:'p3',role:'coordinator'}]};
+    teamForm({...view(),teamRecipient:'lead1',teamMessage:{}},{});
+    assert.ok(context.text.includes('Same group lead'));assert.ok(!context.text.includes('Other group lead'));
+    assert.ok(context.text.includes(language==='en'?'SAVE':'SIMPAN'));assert.ok(context.text.includes(language==='en'?'ASSIGN COORDINATOR':'ATUR KOORDINATOR'));
+  }
+});
 
 test('opening workers reveals only their project and retains other group collapse choices', () => {
   reset();const state={...snapshot,groups:[{id:'g1'},{id:'g2'}],projects:[{id:'p1',group:'g1'},{id:'p2',group:'g1'}],workers:[{id:'w1',project:'p1',terminal:'t1',tab:'a',space:'s'},{id:'w2',project:'p2',terminal:'t2',tab:'b',space:'s'}]};

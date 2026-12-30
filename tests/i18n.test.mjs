@@ -1,6 +1,7 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { translate, normalizeLocale, formatDate, messages } from '../config/mods/desk/i18n-core.js';
+import {sessionTabName} from '../scripts/ui-language.mjs';
 test('English is the default and only English/Indonesian locale choices are accepted', () => {
   assert.equal(normalizeLocale(undefined), 'en'); assert.equal(normalizeLocale('fr'), 'en');
   assert.equal(normalizeLocale('id'), 'id');
@@ -28,4 +29,11 @@ test('dates use the selected language while preserving Jakarta boundaries', () =
 test('new settings and account menu labels use English by default', () => {
  assert.equal(translate('BAHASA','en'),'LANGUAGE');assert.equal(translate('BAHASA','id'),'BAHASA');
  for(const key of ['PENGATURAN','TAMPILAN','Hapus repo dari Explorer','SIMPAN & GUNAKAN'])assert.notEqual(translate(key,'en'),key);
+});
+
+test('coordinator roles and standalone Save labels follow the selected language',()=>{
+  assert.equal(sessionTabName('coordinator','en'),'Coordinator');assert.equal(sessionTabName('coordinator','id'),'Koordinator');
+  for(const [source,english]of [['Koordinator','Coordinator'],['KOORDINATOR','COORDINATOR'],['SIMPAN','SAVE'],['ATUR KOORDINATOR','ASSIGN COORDINATOR']]){
+    assert.equal(translate(source,'en'),english);assert.equal(translate(source,'id'),source);
+  }
 });

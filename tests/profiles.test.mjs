@@ -19,6 +19,7 @@ function fixture(){
   for(const folder of ['config/mods/desk','config/themes','config/layouts','data'])mkdirSync(path.join(root,folder),{recursive:true});
   writeFileSync(path.join(root,'config/mods/desk/main.js'),'export default {};');
   cpSync(path.join(sourceRoot,'config/mods/desk/project-fields.js'),path.join(root,'config/mods/desk/project-fields.js'));
+  cpSync(path.join(sourceRoot,'config/mods/desk/team-options.js'),path.join(root,'config/mods/desk/team-options.js'));
   writeFileSync(path.join(root,'config/layouts/agent-desk.json'),'{"children":[]}');writeFileSync(path.join(root,'config/layouts/agent-desk.svg'),'<svg/>');
   const repo=path.join(root,'source-repo');mkdirSync(repo);git(repo,['init','-b','main']);git(repo,['config','user.name','Fixture']);git(repo,['config','user.email','fixture@local.invalid']);git(repo,['config','commit.gpgSign','false']);
   writeFileSync(path.join(repo,'code.txt'),'original source\n');git(repo,['add','.']);git(repo,['commit','-m','initial']);git(repo,['remote','add','origin','https://fixture-embedded-credential@github.com/example/app.git']);
@@ -54,6 +55,16 @@ test('import creates a separate profile, remaps matching repos and keeps running
       assert.equal(existsSync(path.join(paths.data,'connections.json')),false);assert.deepEqual(f.store.list('workers'),before);
       assert.notEqual(paths.config,profilePaths(f.root).config);assert.notEqual(paths.session,profilePaths(f.root).session);
     }finally{imported.close();}
+  }finally{f.store.close();}
+});
+
+test('portable profiles preserve team ownership and messages but never replay pending deliveries',()=>{
+  const f=fixture();try{
+    const parent=f.store.add('workers',{name:'Lead',role:'coordinator',provider:'claude',project:f.project.id});f.store.update('workers',f.worker.id,{coordinator:parent.id});
+    f.store.add('messages',{from:f.worker.id,to:parent.id,text:'Public result',status:'queued'});
+    f.store.update('tasks',f.store.list('tasks')[0].id,{status:'awaiting_submit'});
+    const row=f.profiles.import({file:f.profiles.export({directory:f.root}).file,name:'Team copy'}),paths=profilePaths(f.root,row.id),store=new DeskStore(path.join(paths.data,'desk.sqlite'));
+    try{assert.equal(store.get('workers',f.worker.id).coordinator,parent.id);assert.equal(store.list('messages')[0].status,'interrupted');assert.equal(store.list('tasks')[0].status,'backlog');}finally{store.close();}
   }finally{f.store.close();}
 });
 test('profiles switch only after the target launcher succeeds and legacy processes stay pinned to Default',async()=>{
