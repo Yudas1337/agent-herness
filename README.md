@@ -129,7 +129,7 @@ When the recipient remains a recognized idle provider on the same turn and its v
 
 ## Live provider status
 
-Select an agent to see **Session status** at the top of its Summary or Details panel. Model/context summaries also appear on agent cards and beside the active terminal tabs when available. No `/status`, `/usage`, model request, or account-token lookup is sent to the provider.
+Select an agent to see **Session status** at the top of its Summary or Details panel. Model/context summaries also appear on agent cards when available. No `/status`, `/usage`, model request, or account-token lookup is sent to the provider.
 
 | Provider | Metadata source and availability |
 | --- | --- |

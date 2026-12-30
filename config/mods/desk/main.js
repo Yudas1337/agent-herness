@@ -10,7 +10,6 @@ import { workerBranches } from './worker-tree.js';
 import { workerBranch } from './worker-card.js';
 import { initTeam, teamForm } from './team-ui.js';
 import {coordinatorsForProject} from './team-options.js';
-import {providerMetric,metricSummary} from './provider-panel.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
@@ -291,7 +290,6 @@ export default class Desk extends View {
           .child(div().id('close-tab-'+tab.id).text_size(14).text_color(C.muted).tooltip(t('Tutup tab · sesi tetap tersimpan')).on_click((_event,cx)=>{cx.stop_propagation();const next=closeWorkerTab(snapshot(),tab.id,activeID);if(next)selectWorker(next);}).child('×'))))
         .when(!worker,el=>el.children((current?.tabs||[]).filter(tab=>!data.workers.some(w=>!w.archived&&w.tab===tab.id&&w.space===current.id)).map(tab=>div().id('desk-tab-'+tab.id).px(12).py(7).text_size(11).bg(tab.active?C.selected:C.panel).cursor_pointer().on_click(()=>run('tab.select',{id:tab.id})).child(tab.name)))))
       .child(btn('new-agent-tab', '+', () => open('worker')))
-      .when(Boolean(worker&&providerMetric(data,worker)),el=>el.child(div().max_w(190).truncate().text_size(9).text_color(C.cyan).tooltip(metricSummary(providerMetric(data,worker))).child(metricSummary(providerMetric(data,worker)))))
       .child(btn('desk-files', 'Files', () => run('mod.open', { name: 'files' })))
       .child(btn('desk-changes', 'Changes', () => openScreen('changes')));
   }
