@@ -88,6 +88,7 @@ test('group editor renders parent folders with repo children and supports collap
     context.shared['desk.snapshot']={...snapshot,groups:[{id:'work',name:'Workspace'},{id:'side',name:'Side projects'}],projects:[{id:'p1',name:'Mobile',group:'work'},{id:'p2',name:'Backend',group:'work'}]};
     let current=view();current.name={value:()=> 'Side projects'};groupForm(current,{});
     assert.ok(context.text.indexOf('Workspace')<context.text.indexOf('Mobile'));
+    assert.ok(context.text.indexOf('Workspace')<context.text.indexOf('Side projects'));
     assert.ok(context.text.includes('Backend'));assert.ok(!context.text.some(text=>text.startsWith('Current group:')));
     assert.ok(context.text.includes(language==='en'?'DESTINATION':'TUJUAN'));
     current.groupTreeCollapsed={work:true};context.text=[];groupForm(current,{});assert.ok(context.text.includes('Workspace'));assert.ok(!context.text.includes('Mobile'));
