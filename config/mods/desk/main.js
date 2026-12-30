@@ -11,6 +11,8 @@ import { workerBranch } from './worker-card.js';
 import { initTeam, teamForm } from './team-ui.js';
 import {coordinatorsForProject} from './team-options.js';
 import {boardResourcesCard} from './board-resources-card.js';
+import {openResponses,responseForm} from './response-center.js';
+import {permissionForm} from './permission-settings.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
@@ -54,6 +56,7 @@ function liveWorkers(data) {
 export default class Desk extends View {
   init(_props, cx) {
     this.busy = false; this.error = ''; this.section = 'all';
+    if(props()?.mode==='permissions'&&!checking())cx.spawn(async cx=>{try{this.permissionMode=(await this.call('permission-defaults')).codex;}catch(error){this.error=error.message;}cx.notify();});
     initDecisionInputs(this,snapshot());
     this.period = 7; this.projectFilter = ''; this.inboxFilter = 'pending';
     this.priority = 'normal'; this.category = 'build'; this.assignedWorker = '';
@@ -116,7 +119,7 @@ export default class Desk extends View {
         }
       });
     }
-    if (props()?.part === 'board' && !checking()) {
+    if ((props()?.part === 'board'||props()?.mode==='responses') && !checking()) {
       this.refresh(cx);
       cx.timer.every(5000, cx => { if (window()?.visible !== false) this.refresh(cx); });
     }
@@ -315,7 +318,7 @@ export default class Desk extends View {
           .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code, Codex, Antigravity CLI, dan Gemini CLI.')))
           .child(btn('desk-coordinate', t('+ Koordinator'), () => open('worker', { role: 'coordinator' }), true)))
         .child(h_flex().h(116).min_h(116).flex_none().gap(10).items_stretch().child(this.metric(t('WORKER AKTIF'), running.length, `${workers.length} worker terdaftar`, C.lime)).child(this.metric(t('TUGAS SELESAI'), data.tasks.filter(t => t.status === 'completed').length, `${data.tasks.length} tugas tercatat`, C.cyan)))
-        .child(h_flex().h(116).min_h(116).flex_none().gap(10).items_stretch().child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange)).child(boardResourcesCard(data)))
+        .child(h_flex().h(116).min_h(116).flex_none().gap(10).items_stretch().child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange).id('board-needs-response').cursor_pointer().hover(style=>style.bg(C.hover)).on_click(()=>openResponses(snapshot(),liveWorkers(snapshot())))).child(boardResourcesCard(data)))
         .child(h_flex().gap(6).child(btn('desk-section-all', t('Semua'), () => setShared('desk.section', 'all'), section === 'all')).child(btn('desk-section-inbox', `Inbox ${pending.length}`, () => setShared('desk.section', 'inbox'), section === 'inbox')).child(btn('desk-section-tasks', t('Tugas'), () => setShared('desk.section', 'tasks'), section === 'tasks')))
         .when(section !== 'tasks', el => el.child(v_flex().gap(9).child(label(t('01 / PERLU JAWAB')))
           .children(blocked.map(w => v_flex().p(12).gap(8).bg(C.panel).border_l(3).border_color(C.orange).child(div().text_size(12).child(t('{0} membutuhkan jawaban').replace('{0}', () => w.name))).child(div().text_size(10).text_color(C.muted).child(t('Buka terminal untuk membaca pertanyaan atau izin provider.'))).child(btn('open-blocked-' + w.id, t('Buka agent →'), () => showWorker(w)))))
@@ -339,6 +342,8 @@ export default class Desk extends View {
         .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
+    if(props()?.mode==='permissions')return permissionForm(this,cx);
+    if(props()?.mode==='responses')return responseForm(this,cx,snapshot(),liveWorkers(snapshot()));
     if (['worker-coordinator','agent-message','delegate-policy'].includes(props()?.mode)) return teamForm(this,cx);
     if (['profiles','profile-project','profile-restore'].includes(props()?.mode)) return profileForm(this,cx);
     if (props()?.mode === 'project-new') return newProjectForm(this, cx);

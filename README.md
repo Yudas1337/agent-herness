@@ -144,7 +144,7 @@ Context percentages follow each CLI's convention. Codex discounts its 12,000-tok
 
 ![Provider model, context and weekly limit using demo metadata](docs/screenshots/provider-status.png)
 
-The board's **Cost / Quota** card highlights observed Claude API-equivalent cost and remaining quota side by side, at the same height as the other three metric cards. Cost covers tracked Claude sessions after subtracting their initial observation baselines; it is not a subscription bill. Unknown dollar cost displays `$—`. Quota follows the selected session, or the newest valid session when the selected one has no reported limit. Its tightest valid window is shown without adding or averaging quotas across sessions. Provider/window and reset time appear below; click the card to open the source session's details. Expired limits wait for an update rather than resetting themselves to 100%.
+The board's **Cost / Quota** card highlights observed Claude API-equivalent cost and remaining quota side by side, at the same height as the other three metric cards. Cost covers tracked Claude sessions after subtracting their initial observation baselines; it is not a subscription bill. When dollar cost is unavailable, its amount is hidden and the card shows only the remaining quota. Quota follows the selected session, or the newest valid session when the selected one has no reported limit. Its tightest valid window is shown without adding or averaging quotas across sessions. Provider/window and reset time appear below; click the card to open the source session's details. Expired limits wait for an update rather than resetting themselves to 100%.
 
 ![Compact Cost / Quota card with demo metadata](docs/screenshots/board-resources.png)
 
@@ -456,7 +456,17 @@ docs/                         Verification and screenshots
 
 Common native/npm provider installations are detected automatically. For another location, set `providers.claude`, `providers.codex`, or `providers.gemini` in local runtime configuration: `{ "command": "C:\\path\\provider.exe", "args": [] }`.
 
-Closing the window does not stop workers or the monitor. **Stop** requests an interrupt and cancels tracked queued work. A reboot stops processes; reopen the launcher, select **Start** when a session returns to a shell, and use the provider's resume feature if needed.
+Closing the window does not stop workers or the monitor. **Stop** requests an interrupt and cancels tracked queued work.
+
+After a laptop restart, open **Agent Desk.cmd** (or **Agent Desk.command** on macOS). Agent Desk restores saved Codex coordinators using their exact conversation IDs and original worktrees. Tell your lead to **continue / lanjut**, or click **Resume team** in its details, to restore its assigned workers and continue disconnected unfinished tasks under their existing task IDs. Completed and user-stopped tasks are excluded. Existing live sessions are left running. This restores conversation and task state; it cannot restore an operating-system command that was executing when power was lost. Workers are instructed to check files and commits before repeating actions.
+
+Exact conversation recovery currently supports **Codex**. Missing session IDs, missing worktrees, imported sessions and other providers produce an explicit recovery error rather than starting a replacement conversation silently. Local provider session identifiers and permission authority are excluded from portable profile exports. Physical reboot and live model continuation have not been exercised by the automated tests.
+
+**Settings → New session permissions** selects **Ask for approval** or **Full Access** for new Codex workers and coordinators. Full Access uses `danger-full-access` and approval policy `never`; it permits network access, files outside the workspace and commands without Codex approval dialogs. Running processes retain their permissions. Recovered Codex processes use the current local default. Fresh installations default to Ask for approval; this workspace's owner explicitly selected Full Access.
+
+Click the board's **Needs response** card to open a single waiting agent directly, or a **Response center** when multiple items or decisions need attention. **Work → Response center** always opens the popup so you can keep your lead session selected. Answer dashboard decisions (including custom question text) there. For native provider dialogs, select **Review & respond here**, review the visible screen, and use the navigation/confirmation buttons. Each click sends one explicit key to the reviewed waiting agent; changed dialogs require a fresh review. Provider screens are not added to public history or profile exports.
+
+![Native response center with a demo provider dialog](docs/screenshots/response-center.png)
 
 ## Development and verification
 

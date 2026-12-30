@@ -1,6 +1,6 @@
 import { isProvider, nativeStatus } from './native-status.mjs';
 
-export const taskPrompt = task => `[DESK TASK ${task.id}] Read full scope with the App CLI: task-info {"task":"${task.id}"}. Complete it, then report using done or fail with this task ID.`;
+export const taskPrompt = task => `[DESK TASK ${task.id}] Read full scope with the App CLI: task-info {"task":"${task.id}"}. ${task.resumeCount?'CONTINUE this existing task after recovery. Inspect the saved conversation, files and commits first; do not repeat completed actions. ':''}Complete it, then report using done or fail with this task ID.`;
 // Examine only the last visible composer. Never persist terminal contents or
 // interpret a quoted task in previous output as an unsent draft.
 export function exactComposer(screen, prompt) {
@@ -12,7 +12,11 @@ export function exactComposer(screen, prompt) {
   const draft=[lines[start].replace(/^\s*[›❯>]\s?/, '')];
   for(const line of lines.slice(start+1)){if(!line.trim())break;draft.push(line.trim());}
   const normalize=value=>value.replace(/\s/g,'');
-  return normalize(draft.join(''))===normalize(prompt);
+  const text=draft.join('');
+  // hc send can add its transport envelope to the visible composer. Accept
+  // only that complete envelope; edited content must still match exactly.
+  const envelope=/^<hc from="[A-Za-z0-9_.:-]+">([\s\S]*)<\/hc>$/.exec(text);
+  return normalize(envelope?envelope[1]:text)===normalize(prompt);
 }
 export function finishPendingTask(store,invoke,task,worker,{table='tasks',prompt=taskPrompt(task),running='running'}={}) {
   const update=patch=>store.write(()=>{const row=store.get(table,task.id);if(row.status!=='awaiting_submit')return null;return store.update(table,task.id,patch);});

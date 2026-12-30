@@ -16,6 +16,9 @@ import { NewProjects } from './project-create.mjs';
 import { WorkspaceProfiles } from './profiles.mjs';
 import { AgentTeam } from './team.mjs';
 import {ProviderMetrics} from './provider-metrics.mjs';
+import {ResponseCenter} from './response-center.mjs';
+import {ProviderPermissions} from './provider-permissions.mjs';
+import {SessionRecovery} from './recovery.mjs';
 import { workspaceProfile } from './environment.mjs';
 import { SessionRestorer } from './restore-session.mjs';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -27,6 +30,9 @@ import { repositoryRemote, syncRepository } from './repository.mjs';
 
 const [command = 'help', input = '{}'] = process.argv.slice(2);
 const help = {
+  'resume-startup': {}, 'resume-team': {coordinator:'own coordinator-id; restores assigned sessions and continues disconnected tasks with their existing IDs'},
+  'permission-defaults': {}, 'permission-save': {codex:'ask|full-access; dashboard-only, new sessions only'},
+  'response-info': {worker:'waiting worker-id; visible provider screen only'}, 'response-key': {worker:'waiting worker-id',key:'explicit native dialog key',expected:'reviewed screen version; dashboard only'},
   'profile-list': {}, 'profile-create': {name:'new workspace profile name'}, 'profile-switch': {id:'workspace profile id'},
   'profile-export': {directory:'existing export directory'}, 'profile-import': {file:'absolute profile JSON path',name:'new profile name',baseFolder:'optional existing source base folder'},
   'profile-attach': {project:'imported project-id',path:'existing local Git repository'}, 'profile-clone': {project:'imported project-id',baseFolder:'existing parent directory',url:'optional missing Git URL',profile:'optional Git account profile'},
@@ -94,6 +100,9 @@ else {
       try { return out ? JSON.parse(out) : {}; } catch { return { output: out }; }
     }});
     const tracker = new Tracker(store);
+    const responses=new ResponseCenter(store,{invoke:desk.invoke});
+    const permissions=new ProviderPermissions(store);
+    const recovery=new SessionRecovery(store,{invoke:desk.invoke});
     const groups = new ProjectGroups(store);
     const scm = new SourceControl(store, { credentials });
     const jira = new JiraService(store, new JiraVault(path.join(stateDir, 'jira-connections.json')));
@@ -108,6 +117,9 @@ else {
       throw Error('The selected profile window is not ready. Retry from the current profile.');
     }});
     const handlers = {
+      'resume-startup':()=>recovery.startup(),'resume-team':()=>recovery.team(payload),
+      'permission-defaults':()=>permissions.get(),'permission-save':()=>permissions.save(payload),
+      'response-info':()=>responses.inspect(payload),'response-key':()=>responses.key(payload),
       'profile-list': () => profiles.list(), 'profile-create': () => profiles.create(payload), 'profile-switch': () => profiles.activate(payload),
       'profile-export': () => profiles.export(payload), 'profile-import': () => profiles.import(payload), 'profile-attach': () => profiles.attach(payload), 'profile-clone': () => profiles.clone(payload),
       'profile-restore': () => new SessionRestorer(store,{invoke:desk.invoke}).restore(payload),

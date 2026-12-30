@@ -32,6 +32,10 @@ export class ProviderMetrics {
       if(!cached||cached.file!==match.file)cached={file:match.file,offset:0,discovered:now};else cached.discovered=now;
     }
     try{
+      const header=sessionHeader(cached.file);
+      if(/^[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}$/i.test(header?.payload?.id||'')&&header?.payload?.cwd&&pathKey(header.payload.cwd)===pathKey(worker.cwd)&&worker.providerSessionId!==header.payload.id){
+        this.store.update('workers',worker.id,{providerSessionId:header.payload.id,providerSessionCwd:worker.cwd});
+      }
       const size=statSync(cached.file).size;if(size<cached.offset)cached.offset=0;
       const fresh=cached.offset===0;
       let metrics=fresh?codexEventMetrics(sessionHeader(cached.file)):this.store.list('providerMetrics').find(row=>row.id===worker.id);

@@ -113,7 +113,7 @@ test('a stalled send stays pending and finishes only its exact composer draft wi
     calls.push(args);
     if(args[0]==='get')return {state:'live',reported:true,status:state,turn:4,foreground:{name:'codex.exe'}};
     if(args[0]==='send'){prompt=args[2];return {started:false,turn:4};}
-    if(args[0]==='read')return {text:'Previous output\n\n› '+prompt+'\n\n  gpt-6 · 99% context left'};
+    if(args[0]==='read')return {text:'Previous output\n\n› <hc from="t7">'+prompt+'</hc>\n\n  gpt-6 · 99% context left'};
     if(args[0]==='keys'){state='working';return {turn:4,status:'working'};}
   }});
   const worker=s.add('workers',{terminal:'t23',provider:'codex',role:'worker'});

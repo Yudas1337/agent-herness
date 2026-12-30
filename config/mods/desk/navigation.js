@@ -22,7 +22,7 @@ function tool(id, symbol, text, action, selected = false) {
   return button(id, text, action, selected).child(icon(symbol).text_color(selected ? C.onAccent : C.text)).tooltip(text);
 }
 const groups = {
-  work: [['inbox', 'inbox', 'Inbox'], ['kanban', 'board', 'Kanban'], ['summary', 'chart', 'Ringkasan'], ['worker', 'agents', 'Worker']],
+  work: [['responses', 'inbox', 'Pusat respons'], ['inbox', 'inbox', 'Inbox'], ['kanban', 'board', 'Kanban'], ['summary', 'chart', 'Ringkasan'], ['worker', 'agents', 'Worker']],
   code: [['files', 'folder', 'Files'], ['changes', 'branch', 'Changes'], ['pr', 'branch', 'PR / MR'], ['issue', 'issue', 'Issue']],
   integrations: [['jira', 'link', 'Jira Cloud'], ['connect', 'key', 'GitHub / GitLab']]
 };
@@ -49,6 +49,7 @@ export function toolbarMenu(view, cx) {
     if (id === 'worker') { const worker = snapshot.workers.find(w => !w.archived && w.id === shared('desk.selectedWorker')) || snapshot.workers.find(w => !w.archived); if (worker) selectWorker(worker); return; }
     if (id === 'files') { openOverlay({ mod: 'files', kind: 'dialog', width: 0.96, height: 0.94 }); return; }
     if (id === 'connect') { openForm('connect'); return; }
+    if (id === 'responses') { openForm('responses'); return; }
     openScreen(id);
   };
   const row = (id, symbol, title, callback) => tool('menu-' + id, symbol, t(title), callback).w_full().h(37);
@@ -64,6 +65,7 @@ export function toolbarMenu(view, cx) {
     .child(row('codex-colors', 'palette', (shared('desk.codexColors') || 'terminal') === 'native' ? 'Codex: Warna bawaan' : 'Codex: Ikuti warna terminal', (_e, cx) => cx.spawn(cx => toggleCodexColors(cx))))
     .child(small(t('Mode dan tema disimpan otomatis.')));
   if (p.menu === 'settings') return frame.child(small(t('PENGATURAN')))
+    .child(row('permissions','settings','Permission sesi baru',()=>{close();openForm('permissions');}))
     .child(row('profiles','agents','Profil workspace',()=>{close();openForm('profiles');}))
     .child(small(t('BAHASA')))
     .child(h_flex().gap(8).child(button('menu-language-en', 'English', () => setLocale('en'), locale() === 'en')).child(button('menu-language-id', 'Indonesia', () => setLocale('id'), locale() === 'id')))

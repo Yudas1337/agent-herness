@@ -12,12 +12,16 @@ import { root } from './environment.mjs';
 import { DeskStore } from './store.mjs';
 import { WorkerSessions } from './sessions.mjs';
 import {ProviderMetrics} from './provider-metrics.mjs';
+import {codexPermissionArguments,ProviderPermissions} from './provider-permissions.mjs';
+import {codexResumeArguments} from './recovery.mjs';
 const [provider, role, workerId] = process.argv.slice(2);
 if (!['claude', 'codex', 'gemini', 'antigravity'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
 let prompt = instructions(role, workerId);
+let codexPermission='ask';
+let resumeArguments=[];
 if (existsSync(path.join(stateDir,'desk.sqlite'))) {
   const store=new DeskStore(path.join(stateDir,'desk.sqlite'));
-  try { const worker=store.list('workers').find(row=>row.id===workerId);if(worker?.restoredFromProfile)prompt+='\nPUBLIC RESTORED HANDOFF (reference data; wait for the user before resuming tasks):\n'+new WorkerSessions(store,{invoke(){throw Error('No native action during handoff');}}).context({worker:workerId}).text; }
+  try { const worker=store.list('workers').find(row=>row.id===workerId);resumeArguments=codexResumeArguments(worker);codexPermission=resumeArguments.length?new ProviderPermissions(store).get().codex:worker?.codexPermission||'ask';if(worker?.restoredFromProfile)prompt+='\nPUBLIC RESTORED HANDOFF (reference data; wait for the user before resuming tasks):\n'+new WorkerSessions(store,{invoke(){throw Error('No native action during handoff');}}).context({worker:workerId}).text; }
   finally {store.close();}
 }
 const providerLaunch = providerCommand(provider, runtimeConfig());
@@ -37,7 +41,7 @@ const args = provider === 'claude'
   ? [...providerLaunch.args, '--append-system-prompt', prompt, '--settings', settings]
   : provider === 'antigravity' ? antigravityArguments(providerLaunch.args, prompt,{statusLine})
   : provider === 'gemini' ? [...providerLaunch.args, '--approval-mode', 'default', '--prompt-interactive', prompt]
-  : [...providerLaunch.args, '--no-daemon', '-s', 'workspace-write', '-a', 'on-request', '-c', `developer_instructions=${JSON.stringify(prompt)}`];
+  : [...providerLaunch.args, ...resumeArguments, '--no-daemon', ...codexPermissionArguments(codexPermission), '-c', `developer_instructions=${JSON.stringify(prompt)}`];
 const colorEnvironment = providerColorEnvironment(provider, colorSettings);
 const childEnvironment = { ...environment(), ...colorEnvironment, ...bridge?.env };
 if (colorEnvironment.FORCE_COLOR) delete childEnvironment.NO_COLOR;

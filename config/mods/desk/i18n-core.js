@@ -10,6 +10,23 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'PUSAT RESPONS':'RESPONSE CENTER',
+  'Pusat respons':'Response center',
+  'Buka sesi':'Open session',
+  'Lanjutkan tim':'Resume team',
+  'This agent is no longer waiting for a response':'This agent is no longer waiting for a response',
+  'Jawab keputusan dan dialog agent tanpa berpindah dari sesi lead.':'Answer decisions and agent dialogs without leaving your lead session.',
+  'Tidak ada respons yang menunggu.':'No responses are waiting.',
+  'Lihat & jawab di sini':'Review & respond here',
+  'Memuat dialog provider…':'Loading provider dialog…',
+  'Tombol berikut mengendalikan dialog asli provider. Enter mengonfirmasi pilihan yang disorot.':'These buttons control the native provider dialog. Enter confirms the highlighted choice.',
+  'Konfirmasi / Enter':'Confirm / Enter',
+  'Batal / Esc':'Cancel / Esc',
+  'PERMISSION SESI BARU':'NEW SESSION PERMISSIONS',
+  'Permission sesi baru':'New session permissions',
+  'Default Codex untuk worker dan coordinator baru. Sesi yang sedang berjalan tidak berubah.':'Codex defaults for new workers and coordinators. Running sessions are unchanged.',
+  'Minta izin':'Ask for approval',
+  'Full Access mengizinkan akses file di luar workspace, jaringan, dan perintah tanpa dialog persetujuan Codex.':'Full Access allows files outside the workspace, network access, and commands without Codex approval dialogs.',
   'Setara API teramati':'Observed API equivalent',
   'Buka detail sesi sumber kuota':'Open the quota source session',
   'Setara API Claude teramati, bukan tagihan':'Observed Claude API equivalent, not a bill',

@@ -37,6 +37,7 @@ export function workerPanel(view, cx) {
           .child(button('worker-copy-context', t('Salin handoff'), (_e, cx) => view.copyContext(cx, worker.id)))
           .when(!worker.archived,el=>el.child(button('worker-team',t(worker.role==='coordinator'?'Pesan koordinator':'Atur koordinator'),()=>openForm(worker.role==='coordinator'?'agent-message':'worker-coordinator',{worker:worker.id}))))
           .when(!worker.archived&&worker.role==='coordinator',el=>el.child(button('worker-auto-delegate','Auto-delegate: '+(worker.autoDelegate?'ON':'OFF'),()=>openForm('delegate-policy',{worker:worker.id}),!!worker.autoDelegate)))
+          .when(!worker.archived&&worker.role==='coordinator',el=>el.child(button('worker-resume-team',t('Lanjutkan tim'),(_e,cx)=>view.action(cx,'resume-team',{coordinator:worker.id}))))
           .when(Boolean(worker.needsRestore),el=>el.child(button('worker-restore',t('Pulihkan sesi'),()=>openForm('profile-restore',{worker:worker.id}),true)))
           .when(!worker.archived && !worker.needsRestore && ['offline','error'].includes(worker.observed || worker.status), el => el.child(button('worker-retry', t('Coba lagi / Mulai'), (_e, cx) => view.action(cx, 'restart', { worker: worker.id }), true)))
           .when(!worker.archived, el => el.child(button('worker-archive', t('Tutup & arsipkan'), () => openForm('session-archive', { worker: worker.id }))))

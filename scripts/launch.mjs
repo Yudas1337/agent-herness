@@ -58,6 +58,11 @@ const child = spawn(app, [], { env: environment(), cwd: root, detached: true, st
 child.on('error', error => { console.error('Herdr tidak bisa dibuka:', error.message); process.exitCode = 1; });
 child.unref();
 console.log('Membuka Herdr — Agent Desk. Konfigurasi:', root);
+if(!needsReopen){
+  let ready=false;
+  for(let attempt=0;attempt<60;attempt++){if(run(app,['status']).status===0){ready=true;break;}await pause(150);}
+  if(ready){const recovered=run(process.execPath,[path.join(root,'scripts','desk.mjs'),'resume-startup']);if(recovered.status!==0)console.log('Session recovery:',recovered.stderr);else{try{for(const row of JSON.parse(recovered.stdout))if(row.error)console.log('Session recovery:',row.error);}catch{}}}
+}
 if (needsReopen) {
   for (let attempt = 0; attempt < 50; attempt++) {
     if (run(app, ['status']).status === 0) break;

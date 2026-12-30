@@ -39,6 +39,8 @@ const {statusColor}=await import('../config/mods/desk/worker-status.js');
 const {providerPanel,metricSummary}=await import('../config/mods/desk/provider-panel.js');
 const {decisionCard,initDecisionInputs}=await import('../config/mods/desk/decisions.js');
 const {boardResourcesCard}=await import('../config/mods/desk/board-resources-card.js');
+const {responseForm,responseItems,openResponses}=await import('../config/mods/desk/response-center.js');
+const {permissionForm}=await import('../config/mods/desk/permission-settings.js');
 const { focusedWorker, revealWorker, revealIndex } = await import('../config/mods/desk/explorer-selection.js');
 const { workerTabs, pinWorkerTab, closeWorkerTab } = await import('../config/mods/desk/worker-tabs.js');
 const { element } = await import(hostURL);
@@ -54,10 +56,23 @@ test('board Cost / Quota displays live quota source and honest cost availability
   const state={workers:[{id:'source',name:'Source session',provider:'codex'}],providerMetrics:[{id:'source',provider:'codex',observedAt:'2026-12-31T09:00:00Z',limits:[{name:'primary',windowMinutes:10080,remainingPercent:94,resetAt:'2099-01-06T09:21:00Z'}]}]};
   for(const language of ['en','id']){
     reset(language);context.shared['desk.selectedWorker']='source';boardResourcesCard(state);
-    assert.ok(context.text.includes('94%'));assert.ok(context.text.includes(language==='en'?'left':'tersisa'));assert.ok(context.text.includes('$—'));assert.ok(context.text.includes(language==='en'?'Codex · Weekly limit':'Codex · Limit mingguan'));
+    assert.ok(context.text.includes('94%'));assert.ok(context.text.includes(language==='en'?'left':'tersisa'));assert.ok(!context.text.some(text=>text.startsWith('$')));assert.ok(context.text.includes(language==='en'?'Codex · Weekly limit':'Codex · Limit mingguan'));
     context.text=[];boardResourcesCard({...state,usage:[{provider:'claude',totalCostUSD:11.75,baselineCostUSD:10}]});assert.ok(context.text.includes('$1.75'));assert.ok(context.text.includes('94%'));
     context.text=[];boardResourcesCard({});assert.ok(context.text.includes(language==='en'?'Waiting for provider metadata':'Menunggu metadata provider'));assert.ok(!context.text.includes('$0.00'));
   }
+});
+
+test('response popup renders pending decisions and native dialogs without selecting a session in EN/ID',()=>{
+  const state={decisions:[{id:'q',kind:'question',status:'pending',question:'Choose registration',choices:['Self registration']}],workers:[{id:'waiting',name:'Waiting worker',provider:'codex',status:'blocked'}]};
+  for(const language of ['en','id']){
+    reset(language);context.shared['desk.selectedWorker']='lead';
+    const view={responseSelected:'waiting',responseData:{worker:'waiting',screen:'May I run the command?\n1. Yes\n2. No',version:'review'}};
+    responseForm(view,{},state);assert.ok(context.text.includes('Waiting worker'));assert.ok(context.text.includes(language==='en'?'Confirm / Enter':'Konfirmasi / Enter'));assert.ok(context.text.includes('Choose registration'));assert.equal(context.shared['desk.selectedWorker'],'lead');
+    assert.equal(responseItems({...state,workers:[...state.workers,{id:'archived',archived:true,status:'blocked'}]}).workers.length,1);
+    assert.equal(responseItems(state,[{id:'waiting',status:'working',observed:'blocked'}]).workers.length,0);
+    context.text=[];permissionForm({permissionMode:'full-access'},{});assert.ok(context.text.includes(language==='en'?'Ask for approval':'Minta izin'));assert.ok(context.text.includes('Full Access'));
+  }
+  reset();openResponses({decisions:[],workers:[{id:'single',status:'blocked',terminal:'t1'}]});assert.equal(context.shared['desk.selectedWorker'],'single');
 });
 
 test('question cards retain long options and expose custom answers only for questions in EN/ID',()=>{

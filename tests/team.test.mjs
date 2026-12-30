@@ -65,7 +65,7 @@ test('stalled coordinator messages recover only their own draft and record one s
     f.team.invoke=(_target,args)=>{
       if(args[0]==='get')return {state:'live',reported:true,status:state,turn:2,foreground:{name:'codex.exe'}};
       if(args[0]==='send'){prompt=args[2];sends++;return {started:false,turn:2};}
-      if(args[0]==='read')return {text:'› '+prompt+'\n\n footer'};
+      if(args[0]==='read')return {text:'› <hc from="t1">'+prompt+'</hc>\n\n footer'};
       if(args[0]==='keys'){state='working';return {status:'working'};}
     };
     const item=f.team.message({from:f.a.id,to:f.b.id,text:'Review the contract'},{terminal:'t1'});f.team.pump();assert.equal(f.store.get('messages',item.id).status,'awaiting_submit');
