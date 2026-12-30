@@ -112,5 +112,13 @@
         }
       ]
     }
-  ]
+  ],
+  "window_blur": true,
+  "colors": {
+    "background": "#10111499",
+    "canvas": "#10111499",
+    "chrome": "#10111499",
+    "surface": "#1e212799",
+    "raised": "#1e212799"
+  }
 }
