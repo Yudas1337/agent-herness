@@ -30,6 +30,7 @@ const { sidebar, groupForm } = await import('../config/mods/desk/groups.js');
 const { sourceControlScreen } = await import('../config/mods/desk/source-control.js');
 const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
+const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
 const { element } = await import(hostURL);
 const snapshot = { decisions: [],
   projects: [{ id: 'p1', name: 'Koordinator' }],
@@ -38,6 +39,20 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('agent creation shows groups first and searches projects only within the selected group in EN/ID', () => {
+  const state={...snapshot,groups:[{id:'g1',name:'Workspace'},{id:'g2',name:'Side projects'}],projects:[{id:'p1',name:'Mobile',group:'g1',path:'/work/mobile'},{id:'p2',name:'API',group:'g1',path:'/work/api'},{id:'p3',name:'Personal',group:'g2'}]};
+  for(const language of ['en','id']) {
+    reset(language);
+    const current={...view(),agentGroup:null,agentChoosingGroup:true,agentGroupSearch:{value:()=> ''},agentProjectSearch:{value:()=> ''}};
+    agentProjectPicker(current,state);assert.ok(context.text.includes('Workspace'));assert.ok(context.text.includes('Side projects'));assert.ok(!context.text.includes('Mobile'));
+    current.agentGroup='g1';current.agentChoosingGroup=false;context.text=[];agentProjectPicker(current,state);
+    assert.ok(context.text.includes('Mobile'));assert.ok(context.text.includes('API'));assert.ok(!context.text.includes('Personal'));assert.ok(context.text.includes(language==='en'?'Change group':'Ganti grup'));
+    current.agentProjectSearch.value=()=> 'mobile';context.text=[];agentProjectPicker(current,state);assert.ok(context.text.includes('Mobile'));assert.ok(!context.text.includes('API'));
+    current.agentProjectSearch.value=()=> 'no match';context.text=[];agentProjectPicker(current,state);assert.ok(context.text.includes(language==='en'?'No matching projects.':'Tidak ada proyek yang cocok.'));
+    current.agentChoosingGroup=true;current.agentGroupSearch.value=()=> 'Side';context.text=[];agentProjectPicker(current,state);assert.ok(!context.text.includes('Workspace'));assert.ok(context.text.includes('Side projects'));
+  }
+});
 
 test('new project forms render init, clone, location, group and account choices in both languages', () => {
   for(const language of ['en','id'])for(const mode of ['init','clone']) {

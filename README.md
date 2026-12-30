@@ -55,7 +55,7 @@ The upstream packaged app supports Apple Silicon; Intel Mac builds require an up
 Setup downloads official Herdr app/core binaries, verifies their SHA-256 against official release manifests, creates local configuration, and prepares a starter control-room repository. Setup does not start a model. Binaries, local data, worktrees, and credentials are excluded from Git. Check runtime file readiness with `node scripts/install.mjs --check`.
 
 1. Open **+ → Project** to create a project from scratch or clone a repository. Choose **Open existing project** to add a local Git repository with at least one commit.
-2. Open **+ → Agent** for Claude, Codex, Antigravity CLI, or Gemini CLI. For a coordinator, select the Coordinator role in the same form or **Agent Desk: Add coordinator** in the command palette.
+2. Open **+ → Agent**, choose a sidebar group, then select a project within it. Search groups or project names/paths as needed. Next choose Claude, Codex, Antigravity CLI, or Gemini CLI and the Worker/Coordinator role. Opening the project's `+` button in Explorer preselects its group and project.
 3. Read and answer trust/login prompts directly in the provider terminal.
 4. Enter work in the terminal, or create a **Kanban** task, choose **Select worker & run**, and assign a worker.
 5. Select a worker to inspect its progress, Git details, and history. Review proposals in **Inbox**.
@@ -82,6 +82,12 @@ The bootstrap commit uses your configured Git author identity where available, w
 ![Create a new project from scratch in the native app](docs/screenshots/new-project.png)
 
 ## Group repositories in the sidebar
+
+The **Create an agent** form uses the same group order as Explorer. Choose a group first, then search its projects in a bounded, scrollable list. **Change group** returns to group selection; picking another group clears the previous project. Legacy repositories appear under **Ungrouped**. Provider, role, and name fields appear after a valid project is selected, and **Start session** stays inactive until then.
+
+![Group selection and search when creating an agent](docs/screenshots/agent-groups.png)
+
+![Project search scoped to the selected group](docs/screenshots/agent-projects.png)
 
 Keep adding Git repositories through **+ Project**, then organize them under a
 name such as **Airpay**:

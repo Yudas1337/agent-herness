@@ -10,6 +10,16 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'Cari grup…': 'Search groups…',
+  'Cari proyek di grup ini…': 'Search projects in this group…',
+  'Tidak ada grup yang cocok.': 'No matching groups.',
+  'Pilih grup untuk melihat proyeknya.': 'Choose a group to view its projects.',
+  'Ganti grup': 'Change group',
+  'Tidak ada proyek yang cocok.': 'No matching projects.',
+  'Grup ini belum memiliki proyek.': 'This group has no projects yet.',
+  'Pilih grup dan proyek, lalu atur provider dan peran agent.': 'Choose a group and project, then configure the agent provider and role.',
+  'Pilih grup dan proyek terlebih dahulu.': 'Select a group and project first.',
+  'Pilih proyek untuk melanjutkan.': 'Select a project to continue.',
   'PROYEK BARU': 'NEW PROJECT',
   'Dari nol': 'From scratch',
   'NAMA PROYEK / FOLDER': 'PROJECT / FOLDER NAME',

@@ -1,5 +1,7 @@
 import { PROVIDERS, providerName } from './provider-catalog.js';
 import { initNewProject, newProjectForm } from './project-create.js';
+import { initAgentPicker, agentProjectPicker } from './agent-project-picker.js';
+import { selectedAgentProject } from './agent-projects.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from 'gpui-base';
@@ -48,6 +50,7 @@ export default class Desk extends View {
     this.connectionProvider = props()?.provider || 'github';
     this.provider = 'claude'; this.role = props()?.role || 'worker';
     this.project = props()?.project || snapshot().projects[0]?.id || '';
+    initAgentPicker(this, snapshot());
     initNewProject(this, cx);
     const group = (snapshot().groups || []).find(group => group.id === props()?.group);
     this.name = InputState.new({ placeholder: t(props()?.mode === 'archive-delete' ? 'Ketik nama sesi persis seperti di atas' : props()?.mode === 'group' ? 'Nama grup, misalnya Airpay' : 'Misalnya: backend, frontend, dokumentasi'), value: props()?.mode === 'group' ? group?.name || '' : props()?.title || (this.role === 'coordinator' ? t('Koordinator') : '') });
@@ -347,27 +350,28 @@ export default class Desk extends View {
       .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex/Antigravity/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
       .child(div().flex_1()).child(btn('close-help', t('Mengerti'), () => { if (!this.busy) closeOverlay(props().overlay); }, true));
     const taskMode = mode === 'task';
+    const selectedProject = selectedAgentProject(this, data);
     return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan agent')))
-      .child(div().text_size(11).text_color(C.muted).child(taskMode ? t('Tugas dicatat di board dan dikirim ke sesi worker.') : t('Pilih proyek, provider, dan peran. Setiap worker punya worktree sendiri.')))
-      .when(!taskMode, el => el
-        .child(caption(t('PROYEK')))
-        .child(h_flex().gap(5).flex_wrap().children(data.projects.map(p => btn('project-' + p.id, p.name, (_e, cx) => { this.project = p.id; cx.notify(); }, this.project === p.id))))
-        .when(!data.projects.length, el => el.child(btn('dialog-add-project', t('+ Tambahkan proyek dulu'), (_e, cx) => this.addProject(cx))))
-        .child(caption('PROVIDER'))
-        .child(h_flex().gap(8).flex_wrap().children(PROVIDERS.map(provider => btn('provider-' + provider.id, provider.name, (_e, cx) => { this.provider = provider.id; cx.notify(); }, this.provider === provider.id).child(providerIcon(provider.id).size(14)))))
-        .when(this.provider === 'antigravity', el => el.child(small(t('Masuk memakai akun Google di terminal Antigravity.'))))
-        .child(caption(t('PERAN')))
-        .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
-        .child(caption(t('NAMA')))
-        .child(Input.new(this.name).h(36).px(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12)))
-      .when(taskMode, el => el.child(caption(t('TUGAS'))).child(Textarea.new(this.task).h(210).p(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12)))
-      .child(div().flex_1())
+      .child(div().text_size(11).text_color(C.muted).child(taskMode ? t('Tugas dicatat di board dan dikirim ke sesi worker.') : t('Pilih grup dan proyek, lalu atur provider dan peran agent.')))
+      .child(v_flex().flex_1().min_h(0).id('agent-form-scroll').overflow_y_scrollbar().gap(9)
+        .when(!taskMode, el => el.child(agentProjectPicker(this, data)))
+        .when(!taskMode && Boolean(selectedProject), el => el
+          .child(caption('PROVIDER'))
+          .child(h_flex().gap(8).flex_wrap().children(PROVIDERS.map(provider => btn('provider-' + provider.id, provider.name, (_e, cx) => { this.provider = provider.id; cx.notify(); }, this.provider === provider.id).child(providerIcon(provider.id).size(14)))))
+          .when(this.provider === 'antigravity', el => el.child(small(t('Masuk memakai akun Google di terminal Antigravity.'))))
+          .child(caption(t('PERAN')))
+          .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
+          .child(caption(t('NAMA')))
+          .child(Input.new(this.name).h(36).px(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12)))
+        .when(!taskMode && !selectedProject && !this.agentChoosingGroup && Boolean(this.agentGroup), el => el.child(small(t('Pilih proyek untuk melanjutkan.'))))
+        .when(taskMode, el => el.child(caption(t('TUGAS'))).child(Textarea.new(this.task).h(210).p(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12))))
       .when(Boolean(this.error), el => el.child(div().text_color(C.orange).text_size(11).child(t(this.error))))
       .child(h_flex().gap(8).justify_end().child(btn('dialog-cancel', t('Batal'), () => closeOverlay(props().overlay)))
         .child(btn('dialog-submit', this.busy ? t('Memproses…') : taskMode ? t('Kirim tugas') : t('Mulai sesi'), (_e, cx) => {
+          if (this.busy) return;
           if (taskMode) this.action(cx, 'dispatch', { worker: props().worker, task: this.task.value() }, true);
-          else this.action(cx, 'start-worker', { name: this.name.value(), project: this.project, provider: this.provider, role: this.role, focus: true }, true);
-        }, true)));
+          else { const project = selectedAgentProject(this, snapshot()); if (project) this.action(cx, 'start-worker', { name: this.name.value(), project: project.id, provider: this.provider, role: this.role, focus: true }, true); }
+        }, true).when(this.busy || !taskMode && !selectedProject, el => el.opacity(0.5))));
   }
   render(cx) {
     if (props()?.screen === 'inbox') return inboxScreen(this, cx);
