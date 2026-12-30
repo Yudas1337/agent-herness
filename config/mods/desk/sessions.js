@@ -75,11 +75,13 @@ export function sessionForm(view, cx) {
     .child(tag(worker?.provider || '—', C.purple))
     .child(small(worker?.cwd || ''))
     .child(blank(t('Tutup program agent dan keluarkan dari Explorer.'), t('Worktree, commit, tugas, dan laporan publik tetap disimpan. Sesi yang sibuk harus dihentikan terlebih dahulu.')))
+    .child(button('session-stop-agent', (view.stopAgentOnArchive ? '☑ ' : '☐ ') + t('Hentikan agent sebelum mengarsipkan'), (_e, cx) => { if (!view.busy && !active.length) { view.stopAgentOnArchive = !view.stopAgentOnArchive; cx.notify(); } }, Boolean(view.stopAgentOnArchive)))
+    .when(Boolean(view.stopAgentOnArchive), el => el.child(div().text_size(11).text_color(C.orange).child(t('Program di sesi ini akan dihentikan, termasuk saat login macet atau menunggu izin. File dan riwayat tetap disimpan.'))))
     .when(Boolean(active.length), el => el.child(div().text_size(11).text_color(C.orange).child(t('Masih ada tugas aktif atau antre. Gunakan Stop terlebih dahulu.'))))
     .child(div().flex_1())
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
     .child(h_flex().gap(6).justify_end()
       .child(button('session-stop', 'Stop', (_e, cx) => { if (!view.busy && worker) view.action(cx, 'stop', { worker: worker.id }); }))
       .child(button('session-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
-      .child(button('session-close-archive', view.busy ? t('MEMPROSES…') : t('Tutup & arsipkan'), (_e, cx) => { if (worker && !view.busy && !active.length) view.action(cx, 'worker-archive', { worker: worker.id }, true); }, true).when(Boolean(active.length) || view.busy, el => el.opacity(0.5))));
+      .child(button('session-close-archive', view.busy ? t('MEMPROSES…') : t(view.stopAgentOnArchive ? 'Hentikan & arsipkan' : 'Tutup & arsipkan'), (_e, cx) => { if (worker && !view.busy && !active.length) view.action(cx, 'worker-archive', { worker: worker.id, stopAgent: Boolean(view.stopAgentOnArchive) }, true); }, true).when(Boolean(active.length) || view.busy, el => el.opacity(0.5))));
 }

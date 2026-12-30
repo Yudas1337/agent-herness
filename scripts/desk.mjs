@@ -49,7 +49,7 @@ const help = {
   'jira-browse': { issue: 'cached issue-id' },
   'archive-delete-info': { worker: 'archived worker-id' }, 'archive-delete': { worker: 'archived worker-id', session: 'boolean', history: 'boolean', folder: 'boolean', discardChanges: 'boolean', expected: 'review version', confirmName: 'exact session name' },
   'project-remove': { project: 'registered project-id; archives idle sessions, preserves files/history' },
-  'worker-archive': { worker: 'registered worker-id; idle sessions only, preserves worktree/history' },
+  'worker-archive': { worker: 'registered worker-id; preserves worktree/history', stopAgent: 'optional boolean; explicitly stop a busy/login-blocked session; active tasks and live children still block' },
   'worker-context': { worker: 'worker-id; public handoff only' },
 };
 if (command === 'help') { console.log(JSON.stringify({ usage: 'desk COMMAND JSON or @JSON_FILE', commands: help }, null, 2)); }

@@ -125,8 +125,10 @@ If other `AfterAgent` validation hooks or disabled hooks are configured, the ada
 ## Close sessions and share context
 
 Click **Close & archive** directly on a worker card, or in the Worker panel.
-Active or queued tasks, busy/permission-blocked agents, and live child sessions
-must be stopped or finished first. Closing ends the registered agent program and
+Active or queued tasks and live child sessions must be stopped or finished first.
+For a stuck login or busy/permission-blocked agent, explicitly select **Stop agent
+before archiving**, then **Stop & archive**. This terminates the program in that
+registered session; the option is unchecked by default. Closing ends the registered agent program and
 removes its card from Explorer; worktrees, commits, tasks, and public reports
 remain. Native terminal history may remain visible. Open **Archived sessions**
 to inspect archived reports. This does not delete repository files.

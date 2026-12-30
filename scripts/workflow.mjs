@@ -86,7 +86,7 @@ export class Desk {
     const worker = this.store.write(() => {
       const current = this.store.get('projects', project.id);
       if (current.archived || current.removing) throw Error('Repository is archived or closing');
-      return this.store.add('workers', { name, provider, role, project: project.id, cwd, status: 'starting', launchPid: process.pid, terminal: null });
+      return this.store.add('workers', { name, provider, role, project: project.id, cwd, status: 'starting', launchPid: process.pid, launchStartedAt: new Date().toISOString(), terminal: null });
     });
     try {
       const argv = [process.execPath, path.join(root, 'scripts', 'agent.mjs'), provider, role, worker.id];
@@ -198,7 +198,7 @@ export class Desk {
     if (state.state !== 'live' || !shellKind(state.foreground?.name) || state.status) throw Error('Retry requires a live idle shell; stop the running program first');
     const command = shellCommand(state.foreground.name, [process.execPath, path.join(root, 'scripts', 'agent.mjs'), w.provider, w.role || 'worker', w.id]);
     const result = this.invoke('hc', ['send', terminal, command]);
-    this.store.update('workers', w.id, { status: 'starting', launchPid: process.pid, error: null });
+    this.store.update('workers', w.id, { status: 'starting', launchPid: process.pid, launchStartedAt: new Date().toISOString(), error: null });
     this.store.appendEvent({ type: 'worker.launch', entityType: 'workers', entityId: w.id, workerId: w.id, projectId: w.project, fields: { provider: w.provider, role: w.role } });
     return result;
     });

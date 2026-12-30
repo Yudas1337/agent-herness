@@ -37,6 +37,43 @@ test('busy sessions, active/queued tasks and live child sessions block archival 
   assert.equal(f.calls.filter(call => call.args[0] === 'kill').length, 0);
   assert.notEqual(f.store.get('workers', f.worker.id).archived, true); f.store.close();
 });
+
+test('a Gemini login session with stale working status can be explicitly stopped and archived', () => {
+  const f=fixture();
+  f.store.put('workers',f.worker.id,{...f.worker,provider:'gemini',status:'starting',launchPid:12345,created:'2026-01-01T00:00:00Z',updated:'2026-01-01T00:00:00Z'});
+  f.setState({foreground:{name:'powershell.exe'},status:{state:'working',app:'gemini'}});
+  const sessions=new WorkerSessions(f.store,{invoke:f.invoke,ownerAlive:()=>false});
+  try {
+    assert.throws(()=>sessions.archive({worker:f.worker.id}),/working|busy|Stop/);
+    assert.equal(f.calls.filter(call=>call.args[0]==='kill').length,0);
+    sessions.archive({worker:f.worker.id,stopAgent:true});
+    assert.equal(f.store.get('workers',f.worker.id).archived,true);
+    assert.equal(f.store.get('workers',f.worker.id).cwd,f.worker.cwd);
+    assert.deepEqual(f.calls.filter(call=>call.args[0]==='kill').map(call=>call.args),[['kill','t1']]);
+  }finally{f.store.close();}
+});
+
+test('explicit stop-and-archive still rejects active tasks, children, shared terminals and invalid flags', () => {
+  const f=fixture();f.setState({status:'blocked'});
+  try {
+    assert.throws(()=>f.sessions.archive({worker:f.worker.id,stopAgent:'yes'}),/boolean/);
+    const task=f.store.add('tasks',{worker:f.worker.id,status:'queued'});
+    assert.throws(()=>f.sessions.archive({worker:f.worker.id,stopAgent:true}),/tasks/);
+    f.store.update('tasks',task.id,{status:'completed'});
+    f.setChildren([{address:'t2',parent:'t1',state:'live'}]);
+    assert.throws(()=>f.sessions.archive({worker:f.worker.id,stopAgent:true}),/child/);
+    f.setChildren([]);f.store.add('workers',{terminal:'t1'});
+    assert.throws(()=>f.sessions.archive({worker:f.worker.id,stopAgent:true}),/Another session/);
+    assert.equal(f.calls.filter(call=>call.args[0]==='kill').length,0);
+  }finally{f.store.close();}
+});
+
+test('explicit stop cannot race a recent launch even if its short-lived owner has exited', () => {
+  const f=fixture();
+  f.store.put('workers',f.worker.id,{...f.worker,status:'starting',launchPid:12345,created:'2026-01-01T00:00:00Z',launchStartedAt:new Date().toISOString()});
+  const sessions=new WorkerSessions(f.store,{invoke:f.invoke,ownerAlive:()=>false});
+  try{assert.throws(()=>sessions.archive({worker:f.worker.id,stopAgent:true}),/launch/);assert.equal(f.calls.length,0);}finally{f.store.close();}
+});
 test('public handoff is provider neutral and excludes private fields and chat transcripts', () => {
   const f = fixture(); const context = f.sessions.context({ worker: f.worker.id });
   assert.match(context.text, /Public result/); assert.match(context.text, /Source Claude/);

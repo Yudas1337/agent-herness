@@ -85,3 +85,11 @@ Final local gate: staged Gitleaks 8.30.1 scan found no leaks (redacted output; i
 - Production runtime and existing Gemini workers were left in place. User layout preferences stay unstaged; no publication performed.
 
 Group editor ordering correction: existing groups now retain the exact snapshot order used by Explorer, including the edited destination group. New unsaved groups append before Ungrouped. Membership preview uses the destination node by identity rather than assuming it is first. Focused group/tree/render suite passed 18/18; native mod checker and isolated screenshot inspection passed.
+
+## Stuck Gemini session close and Antigravity retry diagnosis
+
+- Read-only database/native inspection confirmed a live Gemini terminal with stale working status, a shell foreground, and no active tracked tasks. No conversation output, OAuth values or tokens were read.
+- Close dialog now has an explicit unchecked stopAgent confirmation. A busy/login-blocked session can be terminated and archived only with that choice. Existing active-task/child/launch protection remains; shared-terminal aliases are rejected. Model permission prompts are never approved by this operation.
+- Launch timing uses launchStartedAt (legacy fallback: created), rather than updated, so failed archive claims and status polling cannot keep resetting the launch grace interval. A living launch owner and recent launches still block termination.
+- Red-green regressions reproduced the stale Gemini close failure before implementation. Full Windows suite: 120/120 passed, including recent-launch refusal and EN/ID confirmation rendering. Native mod checker and isolated close-dialog inspection passed. No production kill/archive or model run performed.
+- User-installed Antigravity is now resolvable from the standard per-user location despite not being on the coding process PATH. Version 1.6.6 and launcher flags were checked with --version / --help only. No additional installer was downloaded or run.

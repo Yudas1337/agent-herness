@@ -24,12 +24,14 @@ export class WorkerSessions {
     }
   }
   archive(p) {
+    if (p.stopAgent !== undefined && typeof p.stopAgent !== 'boolean') throw Error('stopAgent must be a boolean');
     const worker = this.store.write(() => {
       const current = this.store.get('workers', p.worker);
       if (current.archived) return current;
-      if (current.status === 'starting' && current.launchPid && (this.ownerAlive(current.launchPid) || Date.now() - Date.parse(current.updated || current.created) < 30000)) throw Error('Session launch is in progress; wait before closing it');
+      if (current.status === 'starting' && current.launchPid && (this.ownerAlive(current.launchPid) || Date.now() - Date.parse(current.launchStartedAt || current.created) < 30000)) throw Error('Session launch is in progress; wait before closing it');
       if (current.archiving && (!Number.isInteger(current.archivingPid) || this.ownerAlive(current.archivingPid))) throw Error('Session close is already in progress');
       if (this.store.list('tasks').some(task => task.worker === current.id && ['queued', 'sending', 'assigned', 'running'].includes(task.status))) throw Error('Stop or finish active tasks before closing this session');
+      if (current.terminal && this.store.list('workers').some(row => row.id !== current.id && !row.archived && row.terminal === current.terminal)) throw Error('Another session references this native terminal');
       return this.store.update('workers', current.id, { archiving: true, archivingPid: process.pid, archivingAt: new Date().toISOString() });
     });
     if (worker.archived) return worker;
@@ -45,7 +47,7 @@ export class WorkerSessions {
           if (state.state === 'live') {
             const idleProvider = isProvider(state) && ['idle', 'done'].includes(nativeStatus(state));
             const idleShell = (shellKind(state.foreground?.name) || state.foreground?.name?.toLowerCase() === 'cmd.exe') && !nativeStatus(state);
-            if (!idleProvider && !idleShell) throw Error('Session is working, busy or waiting for permission. Stop it first, then retry.');
+            if (!idleProvider && !idleShell && !p.stopAgent) throw Error('Session is working, busy or waiting for permission. Select Stop agent before archiving to explicitly terminate this session.');
             this.invoke('hc', ['kill', terminal]);
             const after = this.invoke('hc', ['get', terminal]);
             if (after.state === 'live') throw Error('Session close is not confirmed; refresh before retrying');

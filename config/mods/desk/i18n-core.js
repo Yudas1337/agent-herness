@@ -10,6 +10,9 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'Hentikan agent sebelum mengarsipkan': 'Stop agent before archiving',
+  'Hentikan & arsipkan': 'Stop & archive',
+  'Program di sesi ini akan dihentikan, termasuk saat login macet atau menunggu izin. File dan riwayat tetap disimpan.': 'The program in this session will be stopped, including a stuck login or permission prompt. Files and history are preserved.',
   'NAMA GRUP': 'GROUP NAME',
   'Centang repo untuk memindahkannya ke grup ini.': 'Select repositories to move into this group.',
   'TUJUAN': 'DESTINATION',

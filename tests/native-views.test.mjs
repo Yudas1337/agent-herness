@@ -131,6 +131,18 @@ test('session archive and history controls render in both languages', async () =
  }
 });
 
+test('session close exposes explicit stop-and-archive confirmation in both languages', async () => {
+  const {sessionForm}=await import('../config/mods/desk/sessions.js');
+  for(const language of ['en','id']) {
+    reset(language);context.props={mode:'session-archive',worker:'w1'};
+    const current=view();sessionForm(current,{});
+    assert.ok(context.text.includes('☐ '+(language==='en'?'Stop agent before archiving':'Hentikan agent sebelum mengarsipkan')));
+    current.stopAgentOnArchive=true;context.text=[];sessionForm(current,{});
+    assert.ok(context.text.includes(language==='en'?'Stop & archive':'Hentikan & arsipkan'));
+    assert.ok(context.text.some(text=>text.includes(language==='en'?'stuck login':'login macet')));
+  }
+});
+
 test('grouped toolbar menus and browser form render in both languages', async () => {
  const {toolbar,toolbarMenu,browserForm}=await import('../config/mods/desk/navigation.js');
  for(const language of ['en','id']) {
