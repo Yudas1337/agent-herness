@@ -12,6 +12,8 @@ config/layouts/*
 !config/mods/
 config/mods/*
 !config/mods/desk/
+config/mods/desk/gpui-kit.d.ts
+config/mods/desk/jsconfig.json
 !config/AGENTS.local.md
 config-base/herdr-core/
 *.png

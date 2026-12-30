@@ -24,3 +24,8 @@ test('first-reopen guard blocks working object statuses and unreadable inspectio
   assert.throws(() => assertResetSafe({ status: 0, stdout: '{}' }), /memeriksa/);
   assert.doesNotThrow(() => assertResetSafe({ status: 0, stdout: JSON.stringify({ terminals: [native('blocked')] }) }));
 });
+
+test('first-reopen preserves an agent paused on a task permission rather than initial folder trust', () => {
+  const paused = native('blocked'); paused.status.msg = 'approve command';
+  assert.throws(() => assertResetSafe({ status: 0, stdout: JSON.stringify({ terminals: [paused] }) }), /bekerja|izin/);
+});

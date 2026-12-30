@@ -3,7 +3,7 @@ import { openSync, existsSync, unlinkSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
 import path from 'node:path';
 import { app, core, environment, root } from './environment.mjs';
-import { assertResetSafe } from './native-status.mjs';
+import { assertResetSafe, nativeStatus } from './native-status.mjs';
 import { DeskStore } from './store.mjs';
 const env = environment();
 const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
@@ -13,6 +13,18 @@ if (needsReopen) {
   const ensure = run(core, ['server', 'start']);
   if (ensure.status !== 0) throw Error(ensure.stderr || 'Core sesi uji tidak dapat diperiksa');
   const current = run(core, ['ls', '--all']);
+  if (current.status === 0) {
+    const list = JSON.parse(current.stdout);
+    if (Array.isArray(list.terminals)) {
+      for (let index = 0; index < list.terminals.length; index++) {
+        if (nativeStatus(list.terminals[index]) !== 'blocked') continue;
+        const detail = run(core, ['get', list.terminals[index].address]);
+        if (detail.status !== 0) throw Error('Tidak dapat memeriksa agent yang menunggu izin; pembukaan ulang dibatalkan.');
+        list.terminals[index] = JSON.parse(detail.stdout);
+      }
+      current.stdout = JSON.stringify(list);
+    }
+  }
   const store = new DeskStore(path.join(root, 'data', 'desk.sqlite'));
   try { assertResetSafe(current, store.list('tasks')); } finally { store.close(); }
   console.log('Menyiapkan ulang sesi pengujian dengan akses akun Windows kamu. Riwayat dan worktree tetap disimpan.');
