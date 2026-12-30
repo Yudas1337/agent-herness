@@ -118,6 +118,7 @@ export class ArchiveDeletion {
           if (p.history) this.store.remove('sessionHistory', worker.id);
         } else this.store.update(table, worker.id, { deletingPid: null, ...(p.history ? { report: null, next: null, error: null } : {}) });
         if (p.history) {
+          this.store.remove('providerMetrics',worker.id);this.store.db.prepare('DELETE FROM desk_meta WHERE key=?').run('metrics-source:'+worker.id);
           const taskIds = new Set(this.store.list('tasks').filter(task => task.worker === worker.id).map(task => task.id));
           const historyTerminal = worker.historyTerminal || worker.terminal;
           const decisionIds = new Set(this.store.list('decisions').filter(decision => decision.proposal?.worker === worker.id || historyTerminal && decision.to === historyTerminal).map(decision => decision.id));

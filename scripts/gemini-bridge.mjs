@@ -2,6 +2,7 @@ import { createServer, connect } from 'node:net';
 import { randomUUID } from 'node:crypto';
 import { readFileSync, writeFileSync, mkdirSync, unlinkSync, mkdtempSync, rmdirSync } from 'node:fs';
 import path from 'node:path';
+import {cleanGeminiMetrics} from './metrics-core.mjs';
 export const GEMINI_EVENTS = { SessionStart: 'working', BeforeAgent: 'working', BeforeModel: 'working', AfterAgent: 'idle', BeforeTool: 'working', AfterTool: 'working', Notification: 'blocked' };
 export function parseGeminiSettings(raw) {
   let output = '', quoted = false, escaped = false;
@@ -37,7 +38,7 @@ export function statusSequence(event, autoReady = true) {
   if (!state) throw Error('Unknown Gemini lifecycle event');
   return '\x1b]7501;state=' + state + ':app=gemini' + (state === 'blocked' ? ':kind=permission' : '') + '\x1b\\';
 }
-export async function createGeminiBridge({ directory, systemSettingsFile, systemDefaultsFile, additionalSettingsFiles = [], node = process.execPath, hookPath, emit = value => process.stdout.write(value) }) {
+export async function createGeminiBridge({ directory, systemSettingsFile, systemDefaultsFile, additionalSettingsFiles = [], node = process.execPath, hookPath, emit = value => process.stdout.write(value),onMetrics=()=>{} }) {
   const existing = systemSettingsFile ? readSettings(systemSettingsFile) : {};
   const defaults = systemDefaultsFile || (systemSettingsFile ? path.join(path.dirname(systemSettingsFile), 'system-defaults.json') : null);
   const sources = [existing, ...[...additionalSettingsFiles, defaults].filter(Boolean).map(readSettings)];
@@ -52,8 +53,8 @@ export async function createGeminiBridge({ directory, systemSettingsFile, system
   const server = createServer(socket => {
     sockets.add(socket); socket.on('close', () => sockets.delete(socket)); socket.on('error', () => {}); socket.setTimeout(2000, () => socket.destroy());
     let raw = '';
-    socket.on('data', chunk => { raw += chunk.toString('utf8'); if (raw.length > 128) socket.destroy(); });
-    socket.on('end', () => { const event = raw.trim(); if (Object.hasOwn(GEMINI_EVENTS, event)) emit(statusSequence(event, autoReady)); });
+    socket.on('data', chunk => { raw += chunk.toString('utf8'); if (raw.length > 4096) socket.destroy(); });
+    socket.on('end', () => {if(raw.length>4096)return;let event=raw.trim(),metrics;try{if(event.startsWith('{')){const message=JSON.parse(event);event=message.event;metrics=cleanGeminiMetrics(message.metrics);}}catch{return;}if (Object.hasOwn(GEMINI_EVENTS, event)){emit(statusSequence(event, autoReady));if(metrics&&Object.keys(metrics).length)try{onMetrics(metrics);}catch{}} });
   });
   try { await new Promise((resolve, reject) => { server.once('error', reject); server.listen(pipe, resolve); }); }
   catch (error) { cleanupSocket(); throw error; }
@@ -66,12 +67,12 @@ export async function createGeminiBridge({ directory, systemSettingsFile, system
     close() { for (const socket of sockets) socket.destroy(); server.close(cleanupSocket); try { unlinkSync(file); } catch {} }
   };
 }
-export async function sendGeminiEvent(pipe, event) {
+export async function sendGeminiEvent(pipe, event,metrics) {
   if (!pipe || !Object.hasOwn(GEMINI_EVENTS, event)) return;
   await new Promise(resolve => {
     const socket = connect(pipe); const timer = setTimeout(() => { socket.destroy(); resolve(); }, 1500);
     socket.on('error', () => { clearTimeout(timer); resolve(); });
     socket.on('close', () => { clearTimeout(timer); resolve(); });
-    socket.on('connect', () => socket.end(event + '\n'));
+    socket.on('connect', () => socket.end((metrics?JSON.stringify({event,metrics:cleanGeminiMetrics(metrics)}):event) + '\n'));
   });
 }

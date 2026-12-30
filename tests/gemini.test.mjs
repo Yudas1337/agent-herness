@@ -51,6 +51,16 @@ test('Gemini lifecycle IPC bridges to native status without persisting hook payl
   assert.equal(existsSync(settings), false);
 });
 
+test('Gemini metadata IPC keeps model and tokens while dropping all prompt and response content',async()=>{
+  const directory=mkdtempSync(path.join(os.tmpdir(),'desk-gemini-metrics-')),received=[];
+  const bridge=await createGeminiBridge({directory,hookPath:path.join(root,'scripts/gemini-hook.mjs'),emit(){},onMetrics:value=>received.push(value)});
+  try{
+    await sendGeminiEvent(bridge.env.AGENT_DESK_GEMINI_PIPE,'BeforeModel',{model:'gemini-example',context:{usedTokens:1234},messages:['private-fixture'],response:'private-fixture',email:'private-fixture'});
+    for(let i=0;i<20&&!received.length;i++)await pause(10);
+    assert.equal(received[0].model,'gemini-example');assert.equal(received[0].context.usedTokens,1234);assert.ok(!JSON.stringify(received).includes('private-fixture'));
+  }finally{bridge.close();}
+});
+
 test('commented settings preserve URL strings and custom validation never signals ready early', async () => {
  const directory=mkdtempSync(path.join(os.tmpdir(),'desk-gemini-policy-'));
  const system=path.join(directory,'settings.json');writeFileSync(system,'// administrator comment\n'+JSON.stringify({url:'https://example.invalid/a//b',hooks:{AfterAgent:[{hooks:[{command:'slow-validator'}]}]}}));

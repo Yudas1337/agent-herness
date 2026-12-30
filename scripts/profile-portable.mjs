@@ -10,7 +10,7 @@ const columns = {
   sessionHistory: ['id','name','provider','role','coordinator','project','phase','report','next','created','updated','archived','archivedAt','branch','head','sessionDeleted'],
   messages: ['id','from','to','kind','text','status','replyTo','created','updated'],
   tasks: ['id','project','worker','title','description','status','stage','priority','category','summary','created','updated','completedAt'],
-  decisions: ['id','kind','question','detail','status','choices','answer','created','updated','proposal','worker'],
+  decisions: ['id','kind','question','detail','status','choices','answer','customAnswer','created','updated','proposal','worker'],
   events: ['id','type','entityType','entityId','workerId','projectId','at','fields'],
   usage: ['id','worker','provider','session','costUSD','inputTokens','outputTokens','at','created','updated','totalCostUSD','firstObserved','baselineCostUSD']
 };

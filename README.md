@@ -35,8 +35,10 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Workspace profiles** | Separate local workspaces with profile switching and portable JSON export/import for projects and saved session records. |
 | **Agent tabs** | Open several agent sessions across repositories, pin favorites to the left, and close/reopen tabs without archiving sessions. Explorer expands the selected agent's repository. |
 | **Agent teams** | Assign workers to coordinators in their sidebar group, view nested teams, and queue public messages between coordinators across providers. |
+| **Provider status** | Model, effort, context usage, available account limits, and reset times displayed from local provider metadata without slash commands. |
+| **Auto-delegate** | Opt in per coordinator to process same-group worker proposals automatically; review existing pending proposals in one batch. |
 
-Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
+Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision by default; Auto-delegate is an optional per-coordinator setting. A durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
 ## Quick start
 
@@ -124,6 +126,33 @@ Run `node scripts/desk.mjs message @message.json` from the installation folder, 
 Task delivery sends a short task reference; the worker reads the full scope through `task-info`. This avoids large multiline pastes in the composer. The dashboard checks Herdr's submission result: a stalled send becomes **Submit pending**, rather than incorrectly appearing as a running task.
 
 When the recipient remains a recognized idle provider on the same turn and its visible composer exactly matches that task reference, the monitor can make one guarded key attempt to complete submission. Codex receives a Right boundary key before Enter. Text is never pasted again automatically. An edited, hidden, ambiguous, or permission-blocked composer stays pending for inspection. Uncertain outcomes are not retried. This addresses a reported [Windows Codex input issue](https://github.com/herdrdev/herdr-core/issues/661); real provider sessions may still require inspection when terminal state cannot be established. Existing tasks with an unknown earlier delivery outcome are not automatically resubmitted.
+
+## Live provider status
+
+Select an agent to see **Session status** at the top of its Summary or Details panel. Model/context summaries also appear on agent cards and beside the active terminal tabs when available. No `/status`, `/usage`, model request, or account-token lookup is sent to the provider.
+
+| Provider | Metadata source and availability |
+| --- | --- |
+| **Codex** | Local session metadata matched to the exact worker worktree: model, effort, context tokens/window, and reported rate-limit windows. Existing sessions can populate on the next monitor refresh. |
+| **Claude Code** | The session's [status-line JSON](https://code.claude.com/docs/en/statusline): model, context, and 5-hour/weekly limits when reported. Cost metadata is handled independently. |
+| **Antigravity CLI** | Session-local [status-line metadata](https://antigravity.google/docs/cli/statusline/): model/effort, context, and available quota buckets. The built-in status line stays visible. |
+| **Gemini CLI** | Existing lifecycle hooks provide the model and allowlisted token statistics from the matching session record. No capacity or quota percentage is invented when unavailable. |
+
+Older Gemini/Antigravity sessions need reopening through Agent Desk to install the metadata observer; do that when the session is safe to close. Provider policies, saved authentication, models, and tool permissions remain in place. Unknown fields show as unavailable. Values are last-reported snapshots, and an expired limit waits for fresh metadata instead of resetting itself to 100%.
+
+Context percentages follow each CLI's convention. Codex discounts its 12,000-token baseline when calculating the user-controllable percentage; the token counts shown alongside remain unmodified. This can differ from simple used-tokens/window division. These readings are not billing estimates. Only model/token/quota fields are copied into Agent Desk; raw conversations, thoughts, email addresses, credentials, and transcript contents are excluded from its metric records. Metric caches are local and excluded from portable profiles.
+
+![Provider model, context and weekly limit using demo metadata](docs/screenshots/provider-status.png)
+
+## Auto-delegate and custom decisions
+
+Click **Auto-delegate: OFF** on a coordinator card or details panel. Choose **Auto-delegate**, then **Save**. Future proposals from that coordinator can create workers and queue tasks within its sidebar group without an approval click. User questions, native provider permissions, and push/merge/deploy authorization keep their existing behavior. The coordinator receives a public notice of the mode change.
+
+Existing pending worker proposals stay pending until you explicitly choose **Save & process pending proposals** or **Process pending proposals**. A batch handles up to 20 eligible proposals once; completed or failed decisions are never replayed. Unsupported proposals, different groups, or workers belonging to another coordinator still need review. Auto-delegate settings do not travel through profile export/import.
+
+Decision cards wrap long answer choices to the panel width and grow with their content. For a question whose suggested options do not fit, use **Or write your own answer** and **Send answer**. Custom answers support multiline text, are stored in history, and are sent as public context to the requesting agent. Task approval cards retain their Approve/Reject controls.
+
+![Native question-card preview at a narrow width, with a custom answer field](docs/screenshots/custom-answer.png)
 
 ## Create or clone a project
 

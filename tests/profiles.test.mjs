@@ -60,11 +60,11 @@ test('import creates a separate profile, remaps matching repos and keeps running
 
 test('portable profiles preserve team ownership and messages but never replay pending deliveries',()=>{
   const f=fixture();try{
-    const parent=f.store.add('workers',{name:'Lead',role:'coordinator',provider:'claude',project:f.project.id});f.store.update('workers',f.worker.id,{coordinator:parent.id});
+    const parent=f.store.add('workers',{name:'Lead',role:'coordinator',provider:'claude',project:f.project.id,autoDelegate:true});f.store.update('workers',f.worker.id,{coordinator:parent.id});
     f.store.add('messages',{from:f.worker.id,to:parent.id,text:'Public result',status:'queued'});
     f.store.update('tasks',f.store.list('tasks')[0].id,{status:'awaiting_submit'});
     const row=f.profiles.import({file:f.profiles.export({directory:f.root}).file,name:'Team copy'}),paths=profilePaths(f.root,row.id),store=new DeskStore(path.join(paths.data,'desk.sqlite'));
-    try{assert.equal(store.get('workers',f.worker.id).coordinator,parent.id);assert.equal(store.list('messages')[0].status,'interrupted');assert.equal(store.list('tasks')[0].status,'backlog');}finally{store.close();}
+    try{assert.equal(store.get('workers',f.worker.id).coordinator,parent.id);assert.equal(store.get('workers',parent.id).autoDelegate,undefined);assert.equal(store.list('messages')[0].status,'interrupted');assert.equal(store.list('tasks')[0].status,'backlog');}finally{store.close();}
   }finally{f.store.close();}
 });
 test('profiles switch only after the target launcher succeeds and legacy processes stay pinned to Default',async()=>{

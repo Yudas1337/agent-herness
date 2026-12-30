@@ -49,6 +49,35 @@ test('approved coordinator proposals assign the worker and queue the coordinator
     assert.equal(calls.filter(call=>call.args[0]==='send').length,1);assert.equal(s.list('messages')[0].kind,'notice');
   }finally{s.close();}
 });
+
+test('opted-in coordinators delegate their own task proposals automatically while questions still require a person',()=>{
+  const {s,calls}=fixture();try{
+    const coordinator=s.add('workers',{name:'Lead',role:'coordinator',terminal:'t1',autoDelegate:true}),worker=s.add('workers',{name:'Worker',role:'worker',terminal:'t2'});
+    const desk=new Desk(s,{actorTerminal:'t1',invoke:(_target,args)=>{calls.push(args);return args[0]==='get'?{state:'live',reported:true,status:'idle',foreground:{name:'codex.exe'}}:{started:true};}});
+    const result=desk.propose({kind:'dispatch',worker:worker.id,task:'Write tests'});assert.equal(result.status,'resolved');assert.equal(result.automatic,true);assert.equal(s.list('tasks').length,1);
+    assert.equal(desk.ask({question:'Choose deployment environment',choices:['staging','production']}).status,'pending');
+    assert.throws(()=>desk.delegatePolicy({coordinator:coordinator.id,enabled:false}),/dashboard/i);
+  }finally{s.close();}
+});
+
+test('automatic delegation never trusts a spoofed sender, imported authority or a coordinator from another group',()=>{
+  const {s,desk}=fixture();try{
+    const coordinator=s.add('workers',{name:'Lead',role:'coordinator',terminal:'t1'}),worker=s.add('workers',{name:'Worker',role:'worker',terminal:'t2'});
+    desk.delegatePolicy({coordinator:coordinator.id,enabled:true});
+    const result=desk.propose({kind:'dispatch',worker:worker.id,task:'Review',to:'t1'});assert.equal(result.status,'pending');assert.equal(s.list('tasks').length,0);
+    const g1=s.add('groups',{name:'Work'}),g2=s.add('groups',{name:'Personal'}),p1=s.add('projects',{group:g1.id}),p2=s.add('projects',{group:g2.id});s.update('workers',coordinator.id,{project:p1.id});s.update('workers',worker.id,{project:p2.id});
+    const actor=new Desk(s,{actorTerminal:'t1',invoke:()=>{throw Error('No delivery allowed');}});assert.equal(actor.propose({kind:'dispatch',worker:worker.id,task:'Other group'}).status,'pending');
+    desk.delegatePolicy({coordinator:coordinator.id,enabled:false});assert.equal(s.get('workers',coordinator.id).autoDelegate,false);
+  }finally{s.close();}
+});
+
+test('existing pending proposals run only after an explicit dashboard batch action and cannot run twice',()=>{
+  const {s,desk}=fixture();try{
+    const coordinator=s.add('workers',{name:'Lead',role:'coordinator',terminal:'t1'}),worker=s.add('workers',{name:'Worker',role:'worker',terminal:'t2'}),proposal=desk.propose({kind:'dispatch',worker:worker.id,task:'Review',to:'t1'});
+    desk.delegatePolicy({coordinator:coordinator.id,enabled:true});assert.equal(s.get('decisions',proposal.id).status,'pending');
+    assert.equal(desk.delegatePending({coordinator:coordinator.id}).processed,1);assert.equal(desk.delegatePending({coordinator:coordinator.id}).processed,0);assert.equal(s.list('tasks').length,1);
+  }finally{s.close();}
+});
 test('failed delivery is visible, never retried by replaying the approval', () => {
   const { s } = fixture();
   const desk = new Desk(s, { invoke: (target, args) => {
@@ -121,6 +150,17 @@ test('questions and coordinator notifications never paste text into an idle shel
   assert.throws(() => desk.answer({ id: q.id, answer: 'A' }), /agent|terminal/i);
   assert.equal(sends.length, 0);
   assert.ok(desk.notifyOwner('t13', 'message')); assert.equal(sends.length, 0); s.close();
+});
+
+test('people can answer a question with custom multiline text without weakening task approvals',()=>{
+  const {s,desk}=fixture();try{
+    const coordinator=s.add('workers',{name:'Lead',role:'coordinator',terminal:'t1'}),question=desk.ask({to:'t1',question:'How should onboarding work?',choices:['Option A','Option B']});
+    const answer='Invite-only first.\nAdd self-registration after the pilot.';
+    const result=desk.answer({id:question.id,answer,custom:true});assert.equal(result.answer,answer);assert.equal(result.customAnswer,true);assert.equal(result.status,'resolved');assert.match(s.list('messages')[0].text,/self-registration/);
+    assert.throws(()=>desk.answer({id:question.id,answer:'another',custom:true}));
+    const proposal=desk.propose({kind:'dispatch',worker:coordinator.id,task:'Example'});assert.throws(()=>desk.answer({id:proposal.id,answer:'do something else',custom:true}));assert.equal(s.get('decisions',proposal.id).status,'pending');
+    const other=desk.ask({to:'t1',question:'Other?',choices:['A']});assert.throws(()=>desk.answer({id:other.id,answer:'   ',custom:true}));assert.equal(s.get('decisions',other.id).status,'pending');
+  }finally{s.close();}
 });
 test('busy workers cannot receive overlapping tasks; stop only targets a registered terminal', () => {
   const { s, desk, calls } = fixture();

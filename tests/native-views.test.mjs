@@ -12,7 +12,7 @@ export function element() { let node; node = new Proxy({}, {get(_t,key) {
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
-export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
+export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>{if(context.rendering)throw Error('Cannot create state during render');return {on(){}};}}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
@@ -36,6 +36,8 @@ const {workerBranches}=await import('../config/mods/desk/worker-tree.js');
 const {workerBranch}=await import('../config/mods/desk/worker-card.js');
 const {teamForm}=await import('../config/mods/desk/team-ui.js');
 const {statusColor}=await import('../config/mods/desk/worker-status.js');
+const {providerPanel,metricSummary}=await import('../config/mods/desk/provider-panel.js');
+const {decisionCard,initDecisionInputs}=await import('../config/mods/desk/decisions.js');
 const { focusedWorker, revealWorker, revealIndex } = await import('../config/mods/desk/explorer-selection.js');
 const { workerTabs, pinWorkerTab, closeWorkerTab } = await import('../config/mods/desk/worker-tabs.js');
 const { element } = await import(hostURL);
@@ -46,6 +48,24 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('question cards retain long options and expose custom answers only for questions in EN/ID',()=>{
+  for(const language of ['en','id']){
+    reset(language);const question={id:'q1',kind:'question',status:'pending',question:'How should registration work?',choices:['Allow an owner to register and create a merchant, then wait for an administrator to activate the selected products.']};
+    const current=view();initDecisionInputs(current,{decisions:[question]});context.rendering=true;try{decisionCard(current,question,{});}finally{context.rendering=false;}assert.ok(context.text.includes(question.choices[0]));assert.ok(context.text.includes(language==='en'?'Or write your own answer':'Atau tulis jawaban sendiri'));assert.ok(current.decisionInputs.has('q1'));
+    context.text=[];decisionCard(current,{...question,id:'p1',kind:'proposal',choices:['approve','reject']},{});assert.ok(!context.text.includes(language==='en'?'Or write your own answer':'Atau tulis jawaban sendiri'));
+  }
+});
+
+test('provider status renders weekly metadata and honest missing values in English and Indonesian',()=>{
+  for(const language of ['en','id']){
+    reset(language);const metric={id:'w1',provider:'codex',model:'gpt-example',effort:'medium',context:{remainingPercent:87,usedTokens:71100,windowTokens:475000},limits:[{name:'primary',windowMinutes:10080,remainingPercent:94,resetAt:'2099-01-01T00:00:00Z'}]};
+    providerPanel({...snapshot,providerMetrics:[metric]},snapshot.workers[0]);assert.ok(context.text.includes('gpt-example'));assert.ok(context.text.includes(language==='en'?'Weekly limit':'Limit mingguan'));assert.ok(context.text.includes(language==='en'?'94% left':'94% tersisa'));
+    assert.match(metricSummary(metric),/87%/);context.text=[];providerPanel(snapshot,snapshot.workers[0]);assert.ok(context.text.includes(language==='en'?'Account limits not reported by this provider':'Limit akun belum dilaporkan provider'));
+    context.props={mode:'delegate-policy',worker:'w1'};context.shared['desk.snapshot']={...snapshot,workers:[{...snapshot.workers[0],role:'coordinator',terminal:'t1',autoDelegate:true}],decisions:[{id:'q1',kind:'proposal',status:'pending',to:'t1',question:'Example proposal'}]};
+    teamForm({...view(),delegateEnabled:true},{});assert.ok(context.text.includes(language==='en'?'Process pending proposals':'Proses usulan menunggu'));
+  }
+});
 
 test('worker trees nest explicit team members once and keep unrelated repositories separate',()=>{
   const workers=[{id:'a',name:'Lead',role:'coordinator',project:'p1'},{id:'b',name:'Architect',role:'worker',project:'p1',coordinator:'a'},{id:'c',role:'worker',project:'p2',coordinator:'a'},{id:'d',project:'p1',role:'worker'}];

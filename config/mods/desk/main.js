@@ -1,3 +1,4 @@
+import {decisionCard,initDecisionInputs} from './decisions.js';
 import { PROVIDERS, providerName } from './provider-catalog.js';
 import { initNewProject, newProjectForm } from './project-create.js';
 import { initAgentPicker, agentProjectPicker } from './agent-project-picker.js';
@@ -9,6 +10,7 @@ import { workerBranches } from './worker-tree.js';
 import { workerBranch } from './worker-card.js';
 import { initTeam, teamForm } from './team-ui.js';
 import {coordinatorsForProject} from './team-options.js';
+import {providerMetric,metricSummary} from './provider-panel.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
@@ -52,6 +54,7 @@ function liveWorkers(data) {
 export default class Desk extends View {
   init(_props, cx) {
     this.busy = false; this.error = ''; this.section = 'all';
+    initDecisionInputs(this,snapshot());
     this.period = 7; this.projectFilter = ''; this.inboxFilter = 'pending';
     this.priority = 'normal'; this.category = 'build'; this.assignedWorker = '';
     this.connectionProvider = props()?.provider || 'github';
@@ -132,7 +135,7 @@ export default class Desk extends View {
     if (this.loading) return;
     this.loading = true;
     cx.spawn(async cx => {
-      try { setShared('desk.snapshot', await this.call('snapshot')); this.connectionError = ''; }
+      try { const next=await this.call('snapshot');initDecisionInputs(this,next);setShared('desk.snapshot',next);this.connectionError = ''; }
       catch (error) { this.connectionError = error.message; }
       finally { this.loading = false; if (props()?.part === 'board' && shared('desk.rightView') === 'worker') this.loadWorker(cx); cx.notify(); }
     });
@@ -288,6 +291,7 @@ export default class Desk extends View {
           .child(div().id('close-tab-'+tab.id).text_size(14).text_color(C.muted).tooltip(t('Tutup tab · sesi tetap tersimpan')).on_click((_event,cx)=>{cx.stop_propagation();const next=closeWorkerTab(snapshot(),tab.id,activeID);if(next)selectWorker(next);}).child('×'))))
         .when(!worker,el=>el.children((current?.tabs||[]).filter(tab=>!data.workers.some(w=>!w.archived&&w.tab===tab.id&&w.space===current.id)).map(tab=>div().id('desk-tab-'+tab.id).px(12).py(7).text_size(11).bg(tab.active?C.selected:C.panel).cursor_pointer().on_click(()=>run('tab.select',{id:tab.id})).child(tab.name)))))
       .child(btn('new-agent-tab', '+', () => open('worker')))
+      .when(Boolean(worker&&providerMetric(data,worker)),el=>el.child(div().max_w(190).truncate().text_size(9).text_color(C.cyan).tooltip(metricSummary(providerMetric(data,worker))).child(metricSummary(providerMetric(data,worker)))))
       .child(btn('desk-files', 'Files', () => run('mod.open', { name: 'files' })))
       .child(btn('desk-changes', 'Changes', () => openScreen('changes')));
   }
@@ -295,16 +299,7 @@ export default class Desk extends View {
     return v_flex().flex_1().min_w(0).p(13).gap(8).bg(C.card).border_1().border_color(C.line).border_b(3).border_color(color)
       .child(label(title)).child(div().text_size(26).font_bold().text_color(color).child(String(value))).child(div().text_size(10).text_color(C.muted).child(t(detail)));
   }
-  decision(q, cx) {
-    const colors = q.status === 'pending' ? C.orange : C.muted;
-    return v_flex().p(12).gap(9).bg(C.card).border_l(3).border_color(colors)
-      .child(h_flex().justify_between().child(label(q.kind === 'proposal' ? t('PERSETUJUAN TUGAS') : t('KEPUTUSAN'))).child(badge(q.status.toUpperCase(), colors)))
-      .child(div().text_size(12).text_color(C.text).child(q.question))
-      .when(Boolean(q.detail), el => el.child(div().text_size(11).text_color(C.muted).child(q.detail)))
-      .when(q.status === 'pending', el => el.child(v_flex().gap(5).children(q.choices.map((answer, i) => btn('answer-' + q.id + '-' + i, this.busy ? t('Memproses…') : answer === 'approve' ? t('Setujui & jalankan') : answer === 'reject' ? t('Tolak') : answer, (_e, cx) => this.action(cx, 'answer', { id: q.id, answer }), i === 0)))))
-      .when(Boolean(q.answer), el => el.child(div().text_size(11).text_color(C.muted).child(t('Jawaban: {0}').replace('{0}', () => q.answer))))
-      .when(Boolean(q.error || q.warning), el => el.child(div().text_size(11).text_color(C.orange).child(q.error || q.warning)));
-  }
+  decision(q,cx) { return decisionCard(this,q,cx); }
   board(cx) {
     const data = snapshot(); const workers = liveWorkers(data);
     const pending = data.decisions.filter(q => q.status === 'pending');
@@ -345,7 +340,7 @@ export default class Desk extends View {
         .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
-    if (['worker-coordinator','agent-message'].includes(props()?.mode)) return teamForm(this,cx);
+    if (['worker-coordinator','agent-message','delegate-policy'].includes(props()?.mode)) return teamForm(this,cx);
     if (['profiles','profile-project','profile-restore'].includes(props()?.mode)) return profileForm(this,cx);
     if (props()?.mode === 'project-new') return newProjectForm(this, cx);
     const mode = props().mode; const data = snapshot();

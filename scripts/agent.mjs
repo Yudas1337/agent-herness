@@ -11,6 +11,7 @@ import path from 'node:path';
 import { root } from './environment.mjs';
 import { DeskStore } from './store.mjs';
 import { WorkerSessions } from './sessions.mjs';
+import {ProviderMetrics} from './provider-metrics.mjs';
 const [provider, role, workerId] = process.argv.slice(2);
 if (!['claude', 'codex', 'gemini', 'antigravity'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
 let prompt = instructions(role, workerId);
@@ -22,18 +23,19 @@ if (existsSync(path.join(stateDir,'desk.sqlite'))) {
 const providerLaunch = providerCommand(provider, runtimeConfig());
 const executable = providerLaunch.command;
 const settings = path.join(stateDir, 'statusline-' + workerId + '.json');
+const quote = value => process.platform === 'win32' ? '"' + value.replaceAll('\\', '/') + '"' : "'" + value.replaceAll("'", "'\\''") + "'";
+const statusLine={type:'command',command:[process.execPath,path.join(root,'scripts','statusline.mjs'),workerId].map(quote).join(' ')};
 if (provider === 'claude') {
   mkdirSync(path.dirname(settings), { recursive: true });
-  const quote = value => process.platform === 'win32' ? '"' + value.replaceAll('\\', '/') + '"' : "'" + value.replaceAll("'", "'\\''") + "'";
-  writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: [process.execPath, path.join(root, 'scripts', 'statusline.mjs'), workerId].map(quote).join(' ') } }));
+  writeFileSync(settings, JSON.stringify({statusLine}));
 }
 let colorSettings = {};
 try { colorSettings = JSON.parse(readFileSync(path.join(configDir, 'data', 'provider-colors.json'), 'utf8')); }
 catch (error) { if (error.code !== 'ENOENT') throw Error('Provider color settings could not be read'); }
-const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(stateDir, 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs') }) : null;
+const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(stateDir, 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs'), onMetrics: value => {const store=new DeskStore(path.join(stateDir,'desk.sqlite'));try{new ProviderMetrics(store).gemini(store.get('workers',workerId),value);}finally{store.close();}} }) : null;
 const args = provider === 'claude'
   ? [...providerLaunch.args, '--append-system-prompt', prompt, '--settings', settings]
-  : provider === 'antigravity' ? antigravityArguments(providerLaunch.args, prompt)
+  : provider === 'antigravity' ? antigravityArguments(providerLaunch.args, prompt,{statusLine})
   : provider === 'gemini' ? [...providerLaunch.args, '--approval-mode', 'default', '--prompt-interactive', prompt]
   : [...providerLaunch.args, '--no-daemon', '-s', 'workspace-write', '-a', 'on-request', '-c', `developer_instructions=${JSON.stringify(prompt)}`];
 const colorEnvironment = providerColorEnvironment(provider, colorSettings);

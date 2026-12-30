@@ -15,6 +15,7 @@ import { ArchiveDeletion } from './archive-deletion.mjs';
 import { NewProjects } from './project-create.mjs';
 import { WorkspaceProfiles } from './profiles.mjs';
 import { AgentTeam } from './team.mjs';
+import {ProviderMetrics} from './provider-metrics.mjs';
 import { workspaceProfile } from './environment.mjs';
 import { SessionRestorer } from './restore-session.mjs';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -35,7 +36,7 @@ const help = {
   'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', coordinator:'optional coordinator-id in the same sidebar group', focus: false },
   propose: { kind: 'start|dispatch', project: 'id for start', provider: 'claude|codex|antigravity|gemini for start', name: 'name for start', worker: 'id for dispatch', task: 'scope' },
   ask: { question: 'question', choices: ['A', 'B'], to: 'terminal-id (defaults HC_TERMINAL_ID)' },
-  answer: { id: 'decision-id', answer: 'one of the choices' },
+  answer: { id: 'decision-id', answer: 'one of the choices, or custom question text',custom:'optional boolean; free text only for question decisions' },
   dispatch: { worker: 'worker-id', task: 'scope' }, stop: { worker: 'worker-id' }, restart: { worker: 'worker-id' },
   done: { task: 'task-id', summary: 'result and checks' }, fail: { task: 'task-id', summary: 'blocker' },
   progress: { worker: 'worker-id', phase: 'build|review|ship|docs|other', next: 'next action', report: 'public progress/report' },
@@ -43,6 +44,8 @@ const help = {
   'task-move': { task: 'task-id', stage: 'backlog|ready|doing|review|done' }, 'task-queue': { task: 'task-id', worker: 'worker-id' },
   'task-info': {task:'task-id; returns the full scope and instructions'},
   'coordinator-assign': {worker:'worker-id',coordinator:'coordinator-id or null'},
+  'delegate-policy': {coordinator:'coordinator-id',enabled:'boolean; dashboard-only setting',processPending:'optional explicit boolean to process existing worker proposals once'},
+  'delegate-pending': {coordinator:'coordinator-id; explicitly process up to 20 existing worker proposals under Auto-delegate'},
   message: {from:'sender-id; inferred from the current terminal when omitted',to:'recipient coordinator-id',text:'public message; never authorizes execution',replyTo:'optional original message-id'},
   'message-info': {message:'message-id; read public message context'},
   'worker-detail': { worker: 'worker-id' }, summary: { days: '7|14|30' }, connections: {}, 'connection-assign': { project: 'project-id', host: 'saved host', profile: 'account profile name or null for default' }, connect: 'Use @temporary-file only',
@@ -109,8 +112,10 @@ else {
       'profile-export': () => profiles.export(payload), 'profile-import': () => profiles.import(payload), 'profile-attach': () => profiles.attach(payload), 'profile-clone': () => profiles.clone(payload),
       'profile-restore': () => new SessionRestorer(store,{invoke:desk.invoke}).restore(payload),
       'coordinator-assign':()=>team.assign(payload),message:()=>team.message(payload),'message-info':()=>store.get('messages',payload.message),
+      'delegate-policy':()=>desk.delegatePolicy(payload),'delegate-pending':()=>desk.delegatePending(payload),
       snapshot: () => {team.recoverRelations();return {...desk.snapshot(),profile:profiles.info()};}, tick: () => {
         const result = desk.tick();
+        new ProviderMetrics(store).refreshAll();
         team.pump();
         if (store.list('jiraSites').some(site => site.autoSync && (!site.lastSyncAttempt || Date.now() - Date.parse(site.lastSyncAttempt) >= site.intervalSeconds * 1000))) {
           const sync = spawn(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'jira-auto-sync'], { env: environment(), cwd: root, detached: true, stdio: 'ignore', windowsHide: true });

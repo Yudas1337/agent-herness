@@ -1,5 +1,6 @@
 import { providerIcon } from './provider-icons.js';
 import {statusBadge} from './worker-status.js';
+import {providerPanel} from './provider-panel.js';
 import { t } from './i18n.js';
 import { div } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
@@ -35,11 +36,13 @@ export function workerPanel(view, cx) {
         .child(h_flex().gap(6).flex_wrap()
           .child(button('worker-copy-context', t('Salin handoff'), (_e, cx) => view.copyContext(cx, worker.id)))
           .when(!worker.archived,el=>el.child(button('worker-team',t(worker.role==='coordinator'?'Pesan koordinator':'Atur koordinator'),()=>openForm(worker.role==='coordinator'?'agent-message':'worker-coordinator',{worker:worker.id}))))
+          .when(!worker.archived&&worker.role==='coordinator',el=>el.child(button('worker-auto-delegate','Auto-delegate: '+(worker.autoDelegate?'ON':'OFF'),()=>openForm('delegate-policy',{worker:worker.id}),!!worker.autoDelegate)))
           .when(Boolean(worker.needsRestore),el=>el.child(button('worker-restore',t('Pulihkan sesi'),()=>openForm('profile-restore',{worker:worker.id}),true)))
           .when(!worker.archived && !worker.needsRestore && ['offline','error'].includes(worker.observed || worker.status), el => el.child(button('worker-retry', t('Coba lagi / Mulai'), (_e, cx) => view.action(cx, 'restart', { worker: worker.id }), true)))
           .when(!worker.archived, el => el.child(button('worker-archive', t('Tutup & arsipkan'), () => openForm('session-archive', { worker: worker.id }))))
           .when(Boolean(worker.archived), el => el.child(tag(t('DIARSIPKAN'), C.muted))))
         .when(Boolean(view.workerError), el => el.child(blank(t('Detail belum tersedia'), view.workerError)))
+        .when(tab==='summary'||tab==='detail',el=>el.child(providerPanel(snapshot,worker)))
         .when(tab === 'summary' || tab === 'history', el => el
           .child(section(t('01 / LAPORAN TERAKHIR'), C.cyan))
           .child(blank(latest || t('Belum ada laporan'), worker?.next ? t('Berikutnya: ') + worker.next : t('Laporan publik dari worker akan tampil di sini.'))))
