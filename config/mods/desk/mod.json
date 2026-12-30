@@ -1,0 +1,8 @@
+{
+  "place": "none",
+  "palette": [
+    { "title": "Agent Desk: Panduan mulai", "command": "desk.help", "words": "dashboard worker coordinator" },
+    { "title": "Agent Desk: Tambah worker", "command": "desk.worker", "words": "claude codex worker" },
+    { "title": "Agent Desk: Tambah koordinator", "command": "desk.coordinator", "words": "coordinator claude codex" }
+  ]
+}

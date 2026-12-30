@@ -1,0 +1,25 @@
+import { fileURLToPath } from 'node:url';
+import path from 'node:path';
+import { mkdirSync, readFileSync } from 'node:fs';
+
+export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+export const app = path.join(root, 'runtime', 'herdr-app', 'herdr-app.exe');
+export const core = path.join(root, 'runtime', 'core', 'hc.exe');
+export function environment() {
+  const env = { ...process.env };
+  const runtime = JSON.parse(readFileSync(path.join(root, 'config-base', 'runtime.json'), 'utf8'));
+  env.HERDR_APP_HOME = path.join(root, 'config');
+  env.XDG_CONFIG_HOME = path.join(root, 'config-base');
+  env.XDG_STATE_HOME = path.join(root, 'data');
+  env.HC_SESSION = 'agent-desk';
+  env.HERDR_APP_NO_UPDATE = '1';
+  env.HERDR_TELEMETRY = '0';
+  env.USERPROFILE = runtime.ownerProfile;
+  env.HOMEDRIVE = path.parse(runtime.ownerProfile).root.replace(/\\$/, '');
+  env.HOMEPATH = runtime.ownerProfile.slice(env.HOMEDRIVE.length);
+  env.CODEX_HOME = path.join(runtime.ownerProfile, '.codex');
+  const pathKey = Object.keys(env).find(k => k.toLowerCase() === 'path') || 'Path';
+  env[pathKey] = [path.join(root, 'bin'), path.join(root, 'runtime', 'core'), path.join(root, 'runtime', 'herdr-app'), 'C:\\Program Files\\Git\\bin', env[pathKey]].join(path.delimiter);
+  for (const dir of [env.HERDR_APP_HOME, env.XDG_CONFIG_HOME, env.XDG_STATE_HOME]) mkdirSync(dir, { recursive: true });
+  return env;
+}

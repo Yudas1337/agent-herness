@@ -1,0 +1,151 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import path from 'node:path';
+import os from 'node:os';
+import { root } from '../scripts/environment.mjs';
+import { DeskStore } from '../scripts/store.mjs';
+import { Desk } from '../scripts/workflow.mjs';
+
+function fixture() {
+  const s = new DeskStore(path.join(mkdtempSync(path.join(os.tmpdir(), 'desk-flow-')), 'state.sqlite'));
+  const calls = [];
+  const desk = new Desk(s, { invoke: (target, args) => {
+    calls.push({ target, args });
+    return args[0] === 'get' ? { state: 'live', reported: true, status: 'idle', foreground: { name: 'codex.exe' } } : { sent: true };
+  } });
+  return { s, desk, calls };
+}
+test('a proposal runs no command until approved; repeated approval cannot duplicate a dispatch', () => {
+  const { s, desk, calls } = fixture();
+  const w = s.add('workers', { name: 'FE', provider: 'codex', terminal: 't7', role: 'worker' });
+  const q = desk.propose({ kind: 'dispatch', worker: w.id, task: 'Fix "login"; keep literal text' });
+  assert.equal(calls.length, 0);
+  desk.answer({ id: q.id, answer: 'approve' });
+  assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
+  assert.equal(calls.at(-1).target, 'hc');
+  assert.match(calls.at(-1).args.at(-1), /Fix "login"; keep literal text/);
+  assert.throws(() => desk.answer({ id: q.id, answer: 'approve' }));
+  assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
+  s.close();
+});
+test('a rejection cannot dispatch a worker and invalid proposals are rejected', () => {
+  const { s, desk, calls } = fixture();
+  assert.throws(() => desk.propose({ kind: 'start', project: 'missing', provider: 'shell', name: 'x' }));
+  const w = s.add('workers', { name: 'BE', provider: 'claude', terminal: 't8' });
+  const q = desk.propose({ kind: 'dispatch', worker: w.id, task: 'Build endpoint' });
+  desk.answer({ id: q.id, answer: 'reject' });
+  assert.equal(calls.length, 0);
+  assert.equal(s.get('decisions', q.id).status, 'rejected'); s.close();
+});
+test('failed delivery is visible, never retried by replaying the approval', () => {
+  const { s } = fixture();
+  const desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return { state: 'live', reported: true, status: 'idle', foreground: { name: 'codex.exe' } };
+    throw Error('provider offline');
+  } });
+  const w = s.add('workers', { terminal: 't9', role: 'worker' });
+  const q = desk.propose({ kind: 'dispatch', worker: w.id, task: 'Test' });
+  assert.throws(() => desk.answer({ id: q.id, answer: 'approve' }), /offline/);
+  assert.equal(s.get('decisions', q.id).status, 'error');
+  assert.equal(s.list('tasks')[0].status, 'error');
+  assert.throws(() => desk.answer({ id: q.id, answer: 'approve' })); s.close();
+});
+
+test('a task waits in the queue while the terminal is a shell, then sends only after the agent is ready', () => {
+  const { s } = fixture(); let ready = false; const sends = [];
+  const desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return { state: 'live', reported: ready, status: ready ? 'idle' : null, foreground: { name: ready ? 'codex.exe' : 'powershell.exe' } };
+    if (args[0] === 'send') sends.push(args); return { sent: true };
+  }});
+  const w = s.add('workers', { terminal: 't12', role: 'worker' });
+  const task = desk.dispatch({ worker: w.id, task: 'Create README' });
+  assert.equal(task.status, 'queued'); assert.equal(sends.length, 0);
+  desk.pump(); assert.equal(sends.length, 0);
+  ready = true; desk.pump();
+  assert.equal(sends.length, 1); assert.equal(s.get('tasks', task.id).status, 'running');
+  desk.pump(); assert.equal(sends.length, 1); s.close();
+});
+
+test('questions and coordinator notifications never paste text into an idle shell', () => {
+  const { s } = fixture(); const sends = [];
+  const desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return { state: 'live', reported: false, foreground: { name: 'powershell.exe' } };
+    sends.push(args); return {};
+  }});
+  const q = desk.ask({ question: 'Pick', choices: ['A'], to: 't13' });
+  assert.throws(() => desk.answer({ id: q.id, answer: 'A' }), /agent|terminal/i);
+  assert.equal(sends.length, 0);
+  assert.ok(desk.notifyOwner('t13', 'message')); assert.equal(sends.length, 0); s.close();
+});
+test('busy workers cannot receive overlapping tasks; stop only targets a registered terminal', () => {
+  const { s, desk, calls } = fixture();
+  const w = s.add('workers', { terminal: 't10', role: 'worker' });
+  desk.dispatch({ worker: w.id, task: 'Task 1' });
+  assert.throws(() => desk.dispatch({ worker: w.id, task: 'Task 2' }), /masih|aktif/);
+  desk.stop({ worker: w.id });
+  assert.deepEqual(calls.at(-1).args, ['interrupt', 't10']);
+  assert.equal(s.list('tasks')[0].status, 'interrupted');
+  assert.throws(() => desk.stop({ worker: 'unknown' })); s.close();
+});
+
+test('restart refuses a live agent and only starts a verified idle PowerShell', () => {
+  const { s } = fixture(); const calls = [];
+  let foreground = 'claude.exe';
+  const desk = new Desk(s, { invoke: (target, args) => {
+    calls.push(args); if (args[0] === 'get') return { state: 'live', foreground: { name: foreground }, status: foreground === 'claude.exe' ? 'idle' : null };
+    return { sent: true };
+  }});
+  const w = s.add('workers', { terminal: 't11', provider: 'claude', role: 'worker' });
+  assert.throws(() => desk.restart({ worker: w.id }), /shell|masih/);
+  assert.equal(calls.filter(c => c[0] === 'send').length, 0);
+  foreground = 'powershell.exe';
+  desk.restart({ worker: w.id });
+  assert.match(calls.at(-1).at(-1), /^& '/);
+  assert.match(calls.at(-1).at(-1), /agent.mjs/); s.close();
+});
+
+test('offline queue cancellation persists even when native interrupt fails', () => {
+  const { s } = fixture();
+  const desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return { state: 'live', reported: false, foreground: { name: 'powershell.exe' } };
+    throw Error('core offline');
+  }});
+  const w = s.add('workers', { terminal: 't14', role: 'worker' });
+  const task = desk.dispatch({ worker: w.id, task: 'Queued task' });
+  const result = desk.stop({ worker: w.id });
+  assert.equal(s.get('tasks', task.id).status, 'interrupted');
+  assert.match(result.warning, /offline/); s.close();
+});
+
+test('cancellation during outstanding delivery cannot be changed back to running', () => {
+  const { s } = fixture(); let desk; let interrupted = 0;
+  desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return { state: 'live', reported: true, status: 'idle', foreground: { name: 'codex.exe' } };
+    if (args[0] === 'send') desk.stop({ worker: w.id });
+    if (args[0] === 'interrupt') interrupted++;
+    return { sent: true };
+  }});
+  const w = s.add('workers', { terminal: 't15', role: 'worker' });
+  const task = desk.dispatch({ worker: w.id, task: 'Task with delayed delivery' });
+  assert.equal(task.status, 'interrupted');
+  assert.ok(interrupted >= 1); desk.pump();
+  assert.equal(s.get('tasks', task.id).status, 'interrupted'); s.close();
+});
+
+test('the real wrapped hc status shape waits for native permission, then delivers at idle', () => {
+  const { s } = fixture(); let status = 'blocked'; let sends = 0;
+  const desk = new Desk(s, { invoke: (target, args) => {
+    if (args[0] === 'get') return {
+      state: 'live', reported: true,
+      status: { app: 'claude-code', state: status, kind: status === 'blocked' ? 'permission' : undefined },
+      foreground: { name: 'node.exe', argv: [process.execPath, path.join(root, 'scripts', 'agent.mjs'), 'claude', 'worker', w.id] },
+    };
+    if (args[0] === 'send') sends++; return { started: null, status: null, turn: 0 };
+  }});
+  const w = s.add('workers', { terminal: 't16', role: 'worker', provider: 'claude' });
+  const task = desk.dispatch({ worker: w.id, task: 'Protocol contract fixture' });
+  assert.equal(task.status, 'queued'); assert.equal(sends, 0);
+  status = 'idle'; desk.pump();
+  assert.equal(s.get('tasks', task.id).status, 'running'); assert.equal(sends, 1); s.close();
+});

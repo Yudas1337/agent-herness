@@ -1,0 +1,50 @@
+import { spawn, spawnSync } from 'node:child_process';
+import { openSync, existsSync, unlinkSync } from 'node:fs';
+import { setTimeout as pause } from 'node:timers/promises';
+import path from 'node:path';
+import { app, core, environment, root } from './environment.mjs';
+import { assertResetSafe } from './native-status.mjs';
+import { DeskStore } from './store.mjs';
+const env = environment();
+const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
+const marker = path.join(root, 'data', 'reopen-from-windows');
+const needsReopen = existsSync(marker);
+if (needsReopen) {
+  const ensure = run(core, ['server', 'start']);
+  if (ensure.status !== 0) throw Error(ensure.stderr || 'Core sesi uji tidak dapat diperiksa');
+  const current = run(core, ['ls', '--all']);
+  const store = new DeskStore(path.join(root, 'data', 'desk.sqlite'));
+  try { assertResetSafe(current, store.list('tasks')); } finally { store.close(); }
+  console.log('Menyiapkan ulang sesi pengujian dengan akses akun Windows kamu. Riwayat dan worktree tetap disimpan.');
+  run(app, ['do', 'window.close']);
+  for (let attempt = 0; attempt < 30; attempt++) {
+    if (run(app, ['status']).status !== 0) break;
+    await pause(100);
+  }
+  const stop = run(core, ['server', 'stop']);
+  if (stop.status !== 0) throw Error(stop.stderr || 'Core sesi uji tidak bisa dihentikan');
+  const start = run(core, ['server', 'start']);
+  if (start.status !== 0) throw Error(start.stderr || 'Core tidak bisa dimulai');
+}
+const log = openSync(path.join(root, 'data', 'monitor.log'), 'a');
+const monitor = spawn(process.execPath, [path.join(root, 'scripts', 'monitor.mjs')], { env, cwd: root, detached: true, stdio: ['ignore', log, log], windowsHide: true });
+monitor.on('error', error => console.error('Monitor:', error.message));
+monitor.unref();
+const child = spawn(app, [], { env: environment(), cwd: root, detached: true, stdio: 'ignore', windowsHide: false });
+child.on('error', error => { console.error('Herdr tidak bisa dibuka:', error.message); process.exitCode = 1; });
+child.unref();
+console.log('Membuka Herdr — Agent Desk. Konfigurasi:', root);
+if (needsReopen) {
+  for (let attempt = 0; attempt < 50; attempt++) {
+    if (run(app, ['status']).status === 0) break;
+    await pause(100);
+  }
+  const state = run(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'snapshot']);
+  if (state.status === 0) {
+    for (const worker of JSON.parse(state.stdout).workers) {
+      const result = run(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'restart', JSON.stringify({ worker: worker.id })]);
+      if (result.status !== 0) console.log(`${worker.name}: buka sesinya lalu klik Mulai bila belum aktif.`);
+    }
+  }
+  unlinkSync(marker);
+}

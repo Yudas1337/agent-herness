@@ -1,0 +1,17 @@
+runtime/
+downloads/
+upstream/
+data/
+worktrees/
+control-room/
+config/*
+!config/layouts/
+config/layouts/*
+!config/layouts/agent-desk.json
+!config/layouts/agent-desk.svg
+!config/mods/
+config/mods/*
+!config/mods/desk/
+!config/AGENTS.local.md
+config-base/herdr-core/
+*.png

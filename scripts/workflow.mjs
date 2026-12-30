@@ -1,0 +1,168 @@
+import path from 'node:path';
+import { randomUUID } from 'node:crypto';
+import { inspectRepo, createWorktree } from './git.mjs';
+import { root } from './environment.mjs';
+import { nativeStatus, isProvider } from './native-status.mjs';
+
+const text = (v, name, limit = 12000) => {
+  if (typeof v !== 'string' || !v.trim() || v.length > limit || v.includes('\0')) throw Error(`${name} tidak valid`);
+  return v.trim();
+};
+const providerOf = p => { if (!['claude', 'codex'].includes(p)) throw Error('Pilih Claude Code atau Codex'); return p; };
+const terminalOf = t => { if (typeof t !== 'string' || !/^t[a-z0-9]+$/.test(t)) throw Error('Terminal lokal tidak valid'); return t; };
+const active = task => ['assigned', 'sending', 'running'].includes(task.status);
+
+export function instructions(role, workerId) {
+  const cli = `node "${path.join(root, 'scripts', 'desk.mjs')}"`;
+  return `You are ${role === 'coordinator' ? 'the Agent Desk coordinator' : 'an Agent Desk coding worker'} in Herdr on Windows. Speak Indonesian unless asked otherwise. Read AGENTS.md in the current repo. Your worker ID is ${workerId}. App CLI: ${cli}. Commands accept a JSON argument or @path-to-json-file; writing JSON to a temporary file avoids Windows shell quoting problems. Run '${cli} help' to learn the schema.\n` +
+    (role === 'coordinator'
+      ? `Coordinate user requests across registered projects and both providers. Use '${cli} snapshot' to inspect workers/tasks. Propose work using '${cli} propose @proposal.json'; this creates a user decision in the dashboard. A proposal is {kind:"start",project:"project-id",name:"backend",provider:"claude" or "codex",task:"specific scope"} or {kind:"dispatch",worker:"worker-id",task:"specific scope"}. Never start workers or dispatch work directly: propose, then wait for the user's decision. Use ask for questions. Do not claim a proposal has run before approval. Do not spawn more agents through other tools. You can inspect hc and herdr-app for status, but leave dashboard edits to the user.\n`
+      : `Work only on your assigned task in this worktree. Do not start subagents or edit sibling worktrees. When a task prefixed [DESK TASK <id>] completes, record a public summary with '${cli} done @result.json' where result is {task:"<id>",summary:"what changed and checks"}. On failure use fail with the same shape. For a decision use ask with {question:"...",choices:["...","..."],to:process terminal id}; stop and wait for the user.\n`) +
+    `Never push, merge, deploy, or run database migrations without explicit user approval. Preserve provider permission prompts. Keep reasoning private; report actions, results and blockers only. During startup, introduce your role in one short sentence and wait for a task. Do not scan unrelated folders.`;
+}
+
+export class Desk {
+  constructor(store, options) { this.store = store; this.invoke = options.invoke; }
+  snapshot() { return this.store.snapshot(); }
+  addProject(p) {
+    const info = inspectRepo(text(p.path, 'Path', 1000));
+    const existing = this.store.list('projects').find(x => x.path.toLowerCase() === info.path.toLowerCase());
+    if (existing) return existing;
+    return this.store.add('projects', { ...info, name: text(p.name || path.basename(info.path), 'Nama', 80) });
+  }
+  validateProposal(p) {
+    if (p.kind === 'start') {
+      this.store.get('projects', p.project); providerOf(p.provider); text(p.name, 'Nama', 64);
+      if (p.task) text(p.task, 'Tugas');
+    } else if (p.kind === 'dispatch') {
+      this.store.get('workers', p.worker); text(p.task, 'Tugas');
+    } else throw Error('Jenis proposal tidak dikenal');
+    return p;
+  }
+  propose(p) {
+    this.validateProposal(p);
+    const to = p.to || process.env.HC_TERMINAL_ID;
+    if (to) terminalOf(to);
+    return this.store.add('decisions', { kind: 'proposal', question: p.kind === 'start' ? `Jalankan ${p.name} (${p.provider})?` : 'Kirim tugas ke worker?', detail: p.task || 'Siapkan worker baru', proposal: p, choices: ['approve', 'reject'], status: 'pending', to });
+  }
+  ask(p) {
+    const to = terminalOf(p.to || process.env.HC_TERMINAL_ID);
+    if (!Array.isArray(p.choices) || !p.choices.length || p.choices.length > 5) throw Error('Berikan 1–5 pilihan jawaban');
+    const choices = p.choices.map(x => text(x, 'Pilihan', 200));
+    return this.store.add('decisions', { kind: 'question', question: text(p.question, 'Pertanyaan', 2000), choices, to, status: 'pending' });
+  }
+  notifyOwner(to, message) {
+    if (!to) return;
+    try { this.requireAgent(to); this.invoke('hc', ['send', terminalOf(to), message]); }
+    catch (e) { return String(e.message); }
+  }
+  answer(p) {
+    const before = this.store.get('decisions', p.id);
+    if (!before.choices?.includes(p.answer)) throw Error('Jawaban tidak ada di pilihan');
+    const q = this.store.claimDecision(p.id);
+    try {
+      let result;
+      if (q.kind === 'proposal' && p.answer === 'approve') result = q.proposal.kind === 'start' ? this.startWorker(q.proposal) : this.dispatch(q.proposal);
+      if (q.kind === 'question') { this.requireAgent(q.to); this.invoke('hc', ['send', terminalOf(q.to), `[Keputusan pengguna ${q.id}] ${q.question}\nJawaban: ${p.answer}`]); }
+      const status = p.answer === 'reject' ? 'rejected' : 'resolved';
+      const warning = q.kind === 'proposal' ? this.notifyOwner(q.to, `[Agent Desk] Proposal ${q.id}: ${status}. ${result ? JSON.stringify(result) : 'Tidak dijalankan.'}`) : undefined;
+      return this.store.update('decisions', q.id, { status, answer: p.answer, result, warning });
+    } catch (e) { this.store.update('decisions', q.id, { status: 'error', answer: p.answer, error: e.message }); throw e; }
+  }
+  startWorker(p) {
+    const project = this.store.get('projects', p.project);
+    const provider = providerOf(p.provider);
+    const name = text(p.name, 'Nama', 64);
+    const role = p.role === 'coordinator' ? 'coordinator' : 'worker';
+    const info = inspectRepo(project.path);
+    const id = randomUUID();
+    const cwd = path.join(root, 'worktrees', id.slice(0, 8));
+    createWorktree(info.path, cwd, `desk/${id.slice(0, 8)}`);
+    const worker = this.store.add('workers', { name, provider, role, project: project.id, cwd, status: 'starting', terminal: null });
+    try {
+      const argv = [process.execPath, path.join(root, 'scripts', 'agent.mjs'), provider, role, worker.id];
+      const reply = this.invoke('app', ['do', 'space.new', JSON.stringify({ name, folder: cwd, tab: role === 'coordinator' ? 'Koordinator' : 'Worker', argv, focus: Boolean(p.focus) })]);
+      const terminal = terminalOf(reply.terminal);
+      this.store.update('workers', worker.id, { terminal, space: reply.space, tab: reply.tab, status: 'ready' });
+      if (p.task) this.dispatch({ worker: worker.id, task: p.task });
+      return this.store.get('workers', worker.id);
+    } catch (e) { this.store.update('workers', worker.id, { status: 'error', error: e.message }); throw e; }
+  }
+  dispatch(p) {
+    const w = this.store.get('workers', p.worker);
+    const terminal = terminalOf(w.terminal);
+    if (w.role === 'coordinator') throw Error('Kirim pesan koordinator langsung di terminal');
+    const title = text(p.task, 'Tugas');
+    const tasks = this.store.list('tasks');
+    if (tasks.some(t => t.worker === w.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif; selesaikan atau hentikan dulu');
+    const task = this.store.add('tasks', { worker: w.id, title, status: 'queued' });
+    this.pump();
+    return this.store.get('tasks', task.id);
+  }
+  requireAgent(terminal) {
+    const state = this.invoke('hc', ['get', terminalOf(terminal)]);
+    if (!isProvider(state) || !['idle', 'done', 'working'].includes(nativeStatus(state))) throw Error('Agent belum siap. Buka terminal dan selesaikan login atau izin provider terlebih dahulu');
+    return state;
+  }
+  pump() {
+    for (const task of this.store.list('tasks').filter(t => t.status === 'queued')) {
+      const worker = this.store.get('workers', task.worker);
+      let state;
+      try { state = this.requireAgent(worker.terminal); } catch { continue; }
+      if (!['idle', 'done'].includes(nativeStatus(state))) continue;
+      let claimed;
+      try { claimed = this.store.claimTask(task.id); } catch { continue; }
+      if (this.store.get('tasks', claimed.id).status !== 'sending') continue;
+      try {
+        this.invoke('hc', ['send', terminalOf(worker.terminal), `[DESK TASK ${claimed.id}]\n${claimed.title}\nSetelah selesai, laporkan hasil dengan desk done menggunakan task ID di atas.`]);
+        if (!this.store.updateTaskIf(claimed.id, 'sending', { status: 'running' })) {
+          // A cancellation may have arrived while the native send was in flight.
+          try { this.invoke('hc', ['interrupt', terminalOf(worker.terminal)]); } catch {}
+        }
+      } catch (e) {
+        this.store.updateTaskIf(claimed.id, 'sending', { status: 'error', summary: `Pengiriman gagal atau belum terkonfirmasi: ${e.message}. Periksa terminal sebelum mencoba lagi.` });
+        throw e;
+      }
+    }
+  }
+  tick() {
+    for (const worker of this.store.list('workers')) {
+      if (!worker.terminal) continue;
+      try {
+        const state = this.invoke('hc', ['get', terminalOf(worker.terminal)]);
+        const observed = isProvider(state) ? nativeStatus(state) || 'unreported' : 'offline';
+        if (worker.observed !== observed) this.store.update('workers', worker.id, { observed });
+        for (const task of this.store.list('tasks').filter(t => t.worker === worker.id && active(t))) {
+          if (observed === 'offline') this.store.updateTaskIf(task.id, task.status, { status: 'interrupted', summary: 'Sesi agent terputus. Periksa hasil terakhir sebelum mengirim tugas baru.' });
+          else if (task.status === 'sending' && Date.now() - Date.parse(task.updated) > 120000) this.store.updateTaskIf(task.id, task.status, { status: 'error', summary: 'Status pengiriman tidak diketahui setelah proses terputus. Periksa terminal; tugas tidak dikirim ulang otomatis.' });
+        }
+      } catch { if (worker.observed !== 'offline') this.store.update('workers', worker.id, { observed: 'offline' }); }
+    }
+    this.pump();
+    return { ok: true };
+  }
+  finish(p, status) {
+    const task = this.store.get('tasks', p.task);
+    if (!active(task)) throw Error('Tugas sudah tidak aktif');
+    const result = this.store.update('tasks', task.id, { status, summary: text(p.summary, 'Ringkasan') });
+    this.pump(); return result;
+  }
+  stop(p) {
+    const w = this.store.get('workers', p.worker);
+    for (const t of this.store.list('tasks').filter(t => t.worker === w.id && (active(t) || t.status === 'queued'))) this.store.updateTaskIf(t.id, t.status, { status: 'interrupted', summary: 'Pengguna meminta penghentian. Periksa terminal untuk hasil terakhir.' });
+    try { return this.invoke('hc', ['interrupt', terminalOf(w.terminal)]); }
+    catch (e) { return { warning: `Antrean dibatalkan; interupsi agent belum terkonfirmasi: ${e.message}` }; }
+  }
+  restart(p) {
+    const w = this.store.get('workers', p.worker);
+    providerOf(w.provider);
+    const terminal = terminalOf(w.terminal);
+    const state = this.invoke('hc', ['get', terminal]);
+    if (state.state !== 'live' || !['powershell.exe', 'pwsh.exe'].includes(state.foreground?.name?.toLowerCase()) || state.status) throw Error('Sesi masih menjalankan program; hanya shell PowerShell kosong yang dapat dimulai ulang');
+    const quote = value => `'${String(value).replaceAll("'", "''")}'`;
+    const command = '& ' + [process.execPath, path.join(root, 'scripts', 'agent.mjs'), w.provider, w.role || 'worker', w.id].map(quote).join(' ');
+    const result = this.invoke('hc', ['send', terminal, command]);
+    this.store.update('workers', w.id, { status: 'starting', error: null });
+    return result;
+  }
+}

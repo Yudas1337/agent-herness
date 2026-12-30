@@ -1,0 +1,26 @@
+import path from 'node:path';
+import { root } from './environment.mjs';
+export function nativeStatus(record) {
+  const value = typeof record?.status === 'string' ? record.status : record?.status?.state;
+  return ['working', 'blocked', 'done', 'idle', 'error'].includes(value) ? value : null;
+}
+export function isProvider(record) {
+  if (record?.state !== 'live' || record.reported !== true) return false;
+  const name = record.foreground?.name?.toLowerCase();
+  if (['claude', 'claude.exe', 'codex', 'codex.exe'].includes(name)) return true;
+  const argv = record.foreground?.argv;
+  if (name !== 'node.exe' || !Array.isArray(argv) || typeof argv[1] !== 'string') return false;
+  const normalize = value => path.normalize(value).replaceAll('\\', '/').toLowerCase();
+  if (normalize(argv[1]) !== normalize(path.join(root, 'scripts', 'agent.mjs'))) return false;
+  const app = record.status?.app;
+  return (argv[2] === 'claude' && ['claude-code', 'claude'].includes(app)) || (argv[2] === 'codex' && app === 'codex');
+}
+export function assertResetSafe(result, tasks = []) {
+  let terminals;
+  try {
+    if (result.status !== 0) throw Error();
+    terminals = JSON.parse(result.stdout).terminals;
+    if (!Array.isArray(terminals)) throw Error();
+  } catch { throw Error('Tidak dapat memeriksa sesi uji. Pembukaan ulang dibatalkan agar pekerjaan tidak terputus.'); }
+  if (terminals.some(t => nativeStatus(t) === 'working') || tasks.some(t => ['assigned', 'sending', 'running'].includes(t.status))) throw Error('Ada agent sedang bekerja. Tunggu sampai selesai sebelum membuka ulang sesi uji.');
+}
