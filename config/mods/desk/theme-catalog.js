@@ -1,0 +1,22 @@
+export const THEMES = [
+  { id: 'charcoal-lime', name: 'Charcoal Lime', bg: '#1c1f19', card: '#292c25', text: '#eef1e5', muted: '#a5ae98', accent: '#d4ff48' },
+  { id: 'midnight-blue', name: 'Midnight Blue', bg: '#0c1424', card: '#18263e', text: '#e3edff', muted: '#9aaecb', accent: '#72b8ff' },
+  { id: 'ocean', name: 'Ocean', bg: '#0b1e25', card: '#17333c', text: '#e1f8f5', muted: '#93b9bd', accent: '#4ce1ce' },
+  { id: 'amethyst', name: 'Amethyst', bg: '#1b1428', card: '#30223f', text: '#f1e7ff', muted: '#b6a1cc', accent: '#bf91ff' },
+  { id: 'nordic', name: 'Nordic', bg: '#242c39', card: '#354253', text: '#e7edf3', muted: '#a6b6ca', accent: '#8fced8' },
+  { id: 'mocha', name: 'Mocha', bg: '#1d1b2c', card: '#302d45', text: '#e3def5', muted: '#afa6cc', accent: '#e7b0df' },
+  { id: 'amber', name: 'Amber', bg: '#211a10', card: '#372a17', text: '#fff0d0', muted: '#c1a77c', accent: '#ffc665' },
+  { id: 'solar-dark', name: 'Solar Dark', bg: '#092b33', card: '#173c43', text: '#e4e6cc', muted: '#a2b2a8', accent: '#ddbc58' },
+  { id: 'graphite', name: 'Graphite', bg: '#1c1d20', card: '#2c2e33', text: '#ededf0', muted: '#a9adb8', accent: '#a6c5e8' },
+  { id: 'cyberpunk', name: 'Cyberpunk', bg: '#160e25', card: '#2b163d', text: '#f9e9ff', muted: '#bca0d0', accent: '#f5ee4a' },
+  { id: 'moss', name: 'Moss', bg: '#14251b', card: '#233b2b', text: '#e8f3df', muted: '#9eb496', accent: '#a6de7a' },
+  { id: 'rose', name: 'Rose', bg: '#281b25', card: '#3e2938', text: '#f9e6ee', muted: '#c6a2b6', accent: '#ffb1c8' },
+  { id: 'crimson', name: 'Crimson', bg: '#251719', card: '#3c272a', text: '#ffe8e5', muted: '#c29a9b', accent: '#ff8d86' },
+  { id: 'slate', name: 'Slate', bg: '#17212c', card: '#293746', text: '#e9f0f5', muted: '#9fb1c0', accent: '#9dd5ee' },
+  { id: 'obsidian', name: 'Obsidian', bg: '#101114', card: '#1e2127', text: '#f1f2f4', muted: '#a3a7b0', accent: '#e1e6ef' },
+  { id: 'paper', name: 'Paper', light: true, bg: '#f5f5ef', card: '#ffffff', text: '#272d23', muted: '#626d5d', accent: '#527728' },
+  { id: 'sand', name: 'Sand', light: true, bg: '#f6f0df', card: '#fffaf0', text: '#403726', muted: '#7a6d54', accent: '#9a621c' },
+  { id: 'arctic', name: 'Arctic', light: true, bg: '#eef4fa', card: '#ffffff', text: '#263a50', muted: '#61758a', accent: '#2868a7' },
+  { id: 'lavender', name: 'Lavender', light: true, bg: '#f3effa', card: '#fffcff', text: '#3c2f50', muted: '#7a6a90', accent: '#7951ad' },
+  { id: 'high-contrast', name: 'High Contrast', bg: '#000000', card: '#101010', text: '#ffffff', muted: '#d6d6d6', accent: '#ffff00' }
+];

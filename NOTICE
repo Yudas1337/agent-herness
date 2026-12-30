@@ -1,0 +1,15 @@
+Agent Herness — a community customization for Herdr
+Copyright 2026 Agent Herness contributors
+
+Original dashboard configuration, JavaScript mods, Node.js workflow code,
+tests, and documentation are distributed under Apache-2.0.
+
+Herdr App and Herdr Core are separate upstream projects:
+https://github.com/herdrdev/herdr-app
+https://github.com/herdrdev/herdr-core
+Their authors distribute them under Apache-2.0. Binaries are downloaded from
+official releases during setup and are not included in this repository.
+Preserve LICENSE and THIRD-PARTY-NOTICES in runtime directories.
+
+Claude Code, Codex, GitHub, and GitLab are names of their respective owners.
+No affiliation or endorsement is implied.

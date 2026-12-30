@@ -1,0 +1,24 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import { execFileSync } from 'node:child_process';
+import os from 'node:os';
+import path from 'node:path';
+import { DeskStore } from '../scripts/store.mjs';
+import { syncRepository } from '../scripts/repository.mjs';
+test('remote failures keep the last good cache explicitly stale; changing remote cannot reuse another repo data', async () => {
+  const dir = mkdtempSync(path.join(os.tmpdir(), 'desk-remote-'));
+  const git = args => execFileSync('git', args, { cwd: dir, windowsHide: true, stdio: 'pipe' });
+  git(['init']); git(['remote', 'add', 'origin', 'https://github.com/fixture/app.git']);
+  const s = new DeskStore(path.join(dir, 'state.sqlite'));
+  const project = s.add('projects', { path: dir, name: 'Test' });
+  const credentials = { list: () => [], get: () => null };
+  const good = await syncRepository(s, credentials, project.id, { env: { GH_TOKEN: 'fixture-token' }, fetchImpl: async () => new Response('[{"number":1,"title":"Fixture"}]') });
+  assert.equal(good.prs.length, 1); assert.equal(good.stale, false);
+  const fail = await syncRepository(s, credentials, project.id, { env: { GH_TOKEN: 'fixture-token' }, fetchImpl: async () => new Response('', { status: 403 }) });
+  assert.equal(fail.prs.length, 1); assert.equal(fail.stale, true); assert.ok(fail.error); assert.equal(fail.fetchedAt, good.fetchedAt);
+  git(['remote', 'set-url', 'origin', 'https://github.com/fixture/other.git']);
+  const changed = await syncRepository(s, credentials, project.id, { env: { GH_TOKEN: 'fixture-token' }, fetchImpl: async () => new Response('', { status: 404 }) });
+  assert.equal(changed.prs.length, 0); assert.equal(changed.fetchedAt, null); assert.equal(changed.remote.repoPath, 'fixture/other');
+  assert.doesNotMatch(JSON.stringify(s.snapshot()), /fixture-token/); s.close();
+});

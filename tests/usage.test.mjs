@@ -1,0 +1,23 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { mkdtempSync } from 'node:fs';
+import os from 'node:os';
+import path from 'node:path';
+import { DeskStore } from '../scripts/store.mjs';
+import { recordUsage } from '../scripts/usage.mjs';
+test('statusline cost uses observed deltas, deduplicates repeats, and does not import historical baseline', () => {
+  const s = new DeskStore(path.join(mkdtempSync(path.join(os.tmpdir(), 'desk-usage-')), 'desk.sqlite'));
+  const w = s.add('workers', { name: 'C', provider: 'claude' });
+  const input = total => ({ worker: w.id, session: 'session1', provider: 'claude', totalCostUSD: total, inputTokens: 100, outputTokens: 20 });
+  recordUsage(s, input(4)); recordUsage(s, input(4.25)); recordUsage(s, input(4.25));
+  assert.equal(s.list('usage').length, 1);
+  const deltas = s.list('events').filter(e => e.type === 'usage.delta');
+  assert.equal(deltas.length, 1); assert.equal(deltas[0].fields.costUSD, 0.25);
+  recordUsage(s, input(0.1));
+  assert.equal(s.list('events').filter(e => e.type === 'usage.delta').length, 1);
+  recordUsage(s, input(4.25));
+  assert.equal(s.list('events').filter(e => e.type === 'usage.delta').reduce((n, e) => n + e.fields.costUSD, 0), 0.25);
+  recordUsage(s, input(4.5));
+  assert.equal(s.list('events').filter(e => e.type === 'usage.delta').reduce((n, e) => n + e.fields.costUSD, 0), 0.5);
+  assert.throws(() => recordUsage(s, input(-2))); s.close();
+});

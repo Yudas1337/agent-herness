@@ -6,6 +6,7 @@ import os from 'node:os';
 import { root } from '../scripts/environment.mjs';
 import { DeskStore } from '../scripts/store.mjs';
 import { Desk } from '../scripts/workflow.mjs';
+import { Tracker } from '../scripts/tracking.mjs';
 
 function fixture() {
   const s = new DeskStore(path.join(mkdtempSync(path.join(os.tmpdir(), 'desk-flow-')), 'state.sqlite'));
@@ -148,4 +149,20 @@ test('the real wrapped hc status shape waits for native permission, then deliver
   assert.equal(task.status, 'queued'); assert.equal(sends, 0);
   status = 'idle'; desk.pump();
   assert.equal(s.get('tasks', task.id).status, 'running'); assert.equal(sends, 1); s.close();
+});
+
+test('Kanban queue includes scope, runs once, and completion updates the public worker report', () => {
+  const { s, desk, calls } = fixture();
+  const p = s.add('projects', { name: 'Test' });
+  const w = s.add('workers', { project: p.id, role: 'worker', terminal: 't17' });
+  const t = new Tracker(s).createTask({ project: p.id, title: 'Build login', description: 'Preserve access rules and run tests' });
+  desk.queueTask({ task: t.id, worker: w.id });
+  assert.match(calls.find(c => c.args[0] === 'send').args.at(-1), /Preserve access rules and run tests/);
+  assert.throws(() => desk.queueTask({ task: t.id, worker: w.id }));
+  assert.equal(calls.filter(c => c.args[0] === 'send').length, 1);
+  desk.finish({ task: t.id, summary: 'Done; checks passed' }, 'completed');
+  assert.equal(s.get('workers', w.id).report, 'Done; checks passed');
+  assert.equal(s.get('tasks', t.id).stage, 'done');
+  assert.ok(s.list('events').some(e => e.type === 'task.status' && e.fields.status === 'completed'));
+  s.close();
 });

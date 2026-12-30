@@ -18,7 +18,7 @@ export function instructions(role, workerId) {
     (role === 'coordinator'
       ? `Coordinate user requests across registered projects and both providers. Use '${cli} snapshot' to inspect workers/tasks. Propose work using '${cli} propose @proposal.json'; this creates a user decision in the dashboard. A proposal is {kind:"start",project:"project-id",name:"backend",provider:"claude" or "codex",task:"specific scope"} or {kind:"dispatch",worker:"worker-id",task:"specific scope"}. Never start workers or dispatch work directly: propose, then wait for the user's decision. Use ask for questions. Do not claim a proposal has run before approval. Do not spawn more agents through other tools. You can inspect hc and herdr-app for status, but leave dashboard edits to the user.\n`
       : `Work only on your assigned task in this worktree. Do not start subagents or edit sibling worktrees. When a task prefixed [DESK TASK <id>] completes, record a public summary with '${cli} done @result.json' where result is {task:"<id>",summary:"what changed and checks"}. On failure use fail with the same shape. For a decision use ask with {question:"...",choices:["...","..."],to:process terminal id}; stop and wait for the user.\n`) +
-    `Never push, merge, deploy, or run database migrations without explicit user approval. Preserve provider permission prompts. Keep reasoning private; report actions, results and blockers only. During startup, introduce your role in one short sentence and wait for a task. Do not scan unrelated folders.`;
+    `Record short PUBLIC progress updates when starting work, completing checks or needing a decision: '${cli} progress @progress.json' with {worker:"${workerId}",phase:"build|review|ship|docs|other",next:"next action",report:"public result, checks or blocker"}. These updates feed the worker report/timeline; never include private reasoning, credentials, or guesses about cost. Use ask for decisions and done/fail for task completion. Never push, merge, deploy, or run database migrations without explicit user approval. Preserve provider permission prompts. Keep reasoning private; report actions, results and blockers only. During startup, introduce your role in one short sentence and wait for a task. Do not scan unrelated folders.`;
 }
 
 export class Desk {
@@ -84,6 +84,7 @@ export class Desk {
       const reply = this.invoke('app', ['do', 'space.new', JSON.stringify({ name, folder: cwd, tab: role === 'coordinator' ? 'Koordinator' : 'Worker', argv, focus: Boolean(p.focus) })]);
       const terminal = terminalOf(reply.terminal);
       this.store.update('workers', worker.id, { terminal, space: reply.space, tab: reply.tab, status: 'ready' });
+      this.store.appendEvent({ type: 'worker.launch', entityType: 'workers', entityId: worker.id, workerId: worker.id, projectId: project.id, fields: { provider, role } });
       if (p.task) this.dispatch({ worker: worker.id, task: p.task });
       return this.store.get('workers', worker.id);
     } catch (e) { this.store.update('workers', worker.id, { status: 'error', error: e.message }); throw e; }
@@ -95,7 +96,7 @@ export class Desk {
     const title = text(p.task, 'Tugas');
     const tasks = this.store.list('tasks');
     if (tasks.some(t => t.worker === w.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif; selesaikan atau hentikan dulu');
-    const task = this.store.add('tasks', { worker: w.id, title, status: 'queued' });
+    const task = this.store.add('tasks', { worker: w.id, project: w.project, title, status: 'queued', stage: 'ready', priority: 'normal', category: 'build' });
     this.pump();
     return this.store.get('tasks', task.id);
   }
@@ -103,6 +104,18 @@ export class Desk {
     const state = this.invoke('hc', ['get', terminalOf(terminal)]);
     if (!isProvider(state) || !['idle', 'done', 'working'].includes(nativeStatus(state))) throw Error('Agent belum siap. Buka terminal dan selesaikan login atau izin provider terlebih dahulu');
     return state;
+  }
+  queueTask(p) {
+    const task = this.store.write(() => {
+      const task = this.store.get('tasks', p.task);
+      if (task.status !== 'backlog') throw Error('Hanya tugas backlog yang belum dikirim dapat dijalankan');
+      const worker = this.store.get('workers', p.worker || task.worker);
+      if (worker.project !== task.project || worker.role === 'coordinator') throw Error('Pilih worker dari proyek yang sama');
+      if (this.store.list('tasks').some(t => t.id !== task.id && t.worker === worker.id && (active(t) || t.status === 'queued'))) throw Error('Worker masih memiliki tugas aktif');
+      terminalOf(worker.terminal);
+      return this.store.updateTaskIf(task.id, 'backlog', { worker: worker.id, status: 'queued', stage: 'ready' });
+    });
+    this.pump(); return this.store.get('tasks', task.id);
   }
   pump() {
     for (const task of this.store.list('tasks').filter(t => t.status === 'queued')) {
@@ -114,8 +127,8 @@ export class Desk {
       try { claimed = this.store.claimTask(task.id); } catch { continue; }
       if (this.store.get('tasks', claimed.id).status !== 'sending') continue;
       try {
-        this.invoke('hc', ['send', terminalOf(worker.terminal), `[DESK TASK ${claimed.id}]\n${claimed.title}\nSetelah selesai, laporkan hasil dengan desk done menggunakan task ID di atas.`]);
-        if (!this.store.updateTaskIf(claimed.id, 'sending', { status: 'running' })) {
+        this.invoke('hc', ['send', terminalOf(worker.terminal), `[DESK TASK ${claimed.id}]\n${claimed.title}${claimed.description ? '\nLingkup dan hasil yang diharapkan:\n' + claimed.description : ''}\nSetelah selesai, laporkan hasil dengan desk done menggunakan task ID di atas.`]);
+        if (!this.store.updateTaskIf(claimed.id, 'sending', { status: 'running', stage: 'doing' })) {
           // A cancellation may have arrived while the native send was in flight.
           try { this.invoke('hc', ['interrupt', terminalOf(worker.terminal)]); } catch {}
         }
@@ -144,7 +157,9 @@ export class Desk {
   finish(p, status) {
     const task = this.store.get('tasks', p.task);
     if (!active(task)) throw Error('Tugas sudah tidak aktif');
-    const result = this.store.update('tasks', task.id, { status, summary: text(p.summary, 'Ringkasan') });
+    const result = this.store.updateTaskIf(task.id, task.status, { status, ...(status === 'completed' ? { stage: 'done' } : {}), summary: text(p.summary, 'Ringkasan') });
+    if (!result) throw Error('Status tugas sudah berubah; laporan tidak menimpa pembatalan');
+    if (task.worker) this.store.update('workers', task.worker, { report: result.summary, next: status === 'completed' ? 'Menunggu tugas berikutnya' : 'Perlu tindak lanjut setelah error' });
     this.pump(); return result;
   }
   stop(p) {
@@ -163,6 +178,7 @@ export class Desk {
     const command = '& ' + [process.execPath, path.join(root, 'scripts', 'agent.mjs'), w.provider, w.role || 'worker', w.id].map(quote).join(' ');
     const result = this.invoke('hc', ['send', terminal, command]);
     this.store.update('workers', w.id, { status: 'starting', error: null });
+    this.store.appendEvent({ type: 'worker.launch', entityType: 'workers', entityId: w.id, workerId: w.id, projectId: w.project, fields: { provider: w.provider, role: w.role } });
     return result;
   }
 }

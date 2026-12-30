@@ -3,7 +3,7 @@ downloads/
 upstream/
 data/
 worktrees/
-control-room/
+/control-room/
 config/*
 !config/layouts/
 config/layouts/*
@@ -15,5 +15,14 @@ config/mods/*
 config/mods/desk/gpui-kit.d.ts
 config/mods/desk/jsconfig.json
 !config/AGENTS.local.md
+!config/themes/
+config/themes/*
+!config/themes/agent-desk-*.json
 config-base/herdr-core/
+config-base/runtime.json
+node_modules/
+*.log
 *.png
+!docs/screenshots/*.png
+.preview/
+.publish-auth/

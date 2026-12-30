@@ -14,6 +14,16 @@ Review fix pass: cancel persistently before native interrupt; keep cancellation 
 
 No deferred minor findings. Reviewer declined live model/permission/restart/overlay verification because native mutations were excluded from the read-only assignment. Ruling: author verified native status, dashboard and worker/help dialogs by APIs/screenshots; live model and first normal-Windows restart stay explicitly unverified because of the environment restriction. Cost: user must complete native startup/login and run an initial task after launching outside this coding session.
 
-Final checks and exact counts are recorded in docs/verification.md. No push or publication performed.
+Final checks and exact counts are recorded in docs/verification.md. Publication is tracked below.
 
 First Windows launch correction: user reported named-pipe Access denied because the test core was still owned by the restricted coding session. Confirmed that this session could access it while the desktop launcher could not. Verified no active model tasks, only initial Claude folder-trust and an idle PowerShell; closed the test window and stopped its isolated core from the original owning session. Native stop acknowledged {stopped:true}; tracked test processes were absent afterward. Do not start the native core from the coding session again before the user retries the normal launcher. Added friendly launch-error handling and a regression test; full suite 19/19 passed. Actual normal-user launch still needs user verification.
+
+Control Center tasks 1–3 complete: durable public event history, task lifecycle and reports, Jakarta summaries, observed Claude cost metadata, read-only GitHub/GitLab sync, DPAPI connection entry, eight navigation items, native full screens, tracker tabs, and charts. Public API reads verified; private-account DPAPI/live provider execution explicitly unverified here.
+
+Final control-center review: important token cross-host selection and cumulative-cost decrease issues fixed with regressions. Real GitHub canonical numeric pagination accepted safely. GitLab fallback uses its supported auth status --show-token command internally without exposing diagnostics.
+
+Scope additions authorized by user: public GitHub publication with README/screenshots and 20 themes. Added fresh-machine setup/provider discovery, configuration example, template starter repo, Windows CI, Apache-2.0 license/NOTICE, documentation and five native fixture screenshots. Removed local runtime profile from tracked files. Fixed nested starter template exclusion in .gitignore.
+
+Theme task complete: catalog/generator of 20 native palettes, reactive semantic UI colors, persistent picker with settings CAS and explicit appearance selection; tests and native dark/light inspection. Fixed alpha-border suffix discovered visually in worker timeline. Focused new-scope review identified only missing fresh-layout defaults; fixed with a test observed failing then passing. Theme settings tests cover preserving unrelated preferences and refusing malformed input.
+
+Publication pending final commit/push to user-authorized empty repository Yudas1337/agent-herness. Credential Manager's default Windows vault is inaccessible in this sandbox; use an official temporary nonpersistent GCM store/device flow if authentication is required. Never write access tokens into Git, docs, argv, or plaintext credential files.

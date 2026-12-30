@@ -7,6 +7,7 @@ import { assertResetSafe, nativeStatus } from './native-status.mjs';
 import { DeskStore } from './store.mjs';
 import { formatLaunchFailure } from './launch-errors.mjs';
 async function main() {
+if (!existsSync(app) || !existsSync(core) || !existsSync(path.join(root, 'config-base', 'runtime.json'))) throw Error('Jalankan node scripts/install.mjs dari terminal Windows terlebih dahulu.');
 const env = environment();
 const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
 const marker = path.join(root, 'data', 'reopen-from-windows');

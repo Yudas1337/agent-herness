@@ -1,17 +1,116 @@
 {
-  "id": "desk-root", "title": "Agent Desk", "type": "column", "theme": "moss",
-  "preview": "layouts/agent-desk.svg", "font": "JetBrains Mono", "font_size": 13,
-  "ui_font": "Geist", "background": "#1b221b",
-  "colors": { "accent": "#d4ff58", "background": "#20261f", "canvas": "#191f19", "chrome": "#192019", "surface": "#252c23", "foreground": "#e1eadb", "border": "#3b4535", "solid": "#d4ff58", "solid_foreground": "#18200f", "working": "#d4ff58", "blocked": "#ffbc77", "done": "#74d4ff" },
+  "id": "desk-root",
+  "title": "Agent Desk",
+  "type": "column",
+  "theme": "agent-desk-charcoal-lime",
+  "preview": "layouts/agent-desk.svg",
+  "font": "JetBrains Mono",
+  "font_size": 13,
+  "ui_font": "JetBrains Mono",
+  "background": "chrome",
   "children": [
-    { "id": "desk-top", "type": "block", "size": { "px": 48 }, "content": { "mod": "desk", "props": { "part": "top" } } },
-    { "id": "desk-body", "type": "row", "divider": { "width": 1, "color": "#3b4535", "hover": "#d4ff58" }, "children": [
-      { "id": "sidebar", "type": "block", "size": { "px": 250 }, "min": 190, "max": 420, "content": { "mod": "desk", "props": { "part": "side" } } },
-      { "id": "work", "type": "column", "min": 360, "size": { "weight": 1 }, "children": [
-        { "id": "desk-tabs", "type": "block", "size": { "px": 40 }, "content": { "mod": "desk", "props": { "part": "tabs" } } },
-        { "id": "main", "type": "block", "content": { "tab": "active", "pane": { "gap": 1, "background": "background", "lone": true, "header": { "content": { "mod": "pane" }, "height": 30 }, "border": { "width": 1, "color": "border" }, "focus": { "width": 1, "color": "accent" } } } }
-      ] },
-      { "id": "desk-board", "type": "block", "size": { "px": 420 }, "min": 320, "max": 700, "content": { "mod": "desk", "props": { "part": "board" } } }
-    ] }
+    {
+      "id": "desk-top",
+      "type": "block",
+      "size": {
+        "px": 42
+      },
+      "content": {
+        "mod": "desk",
+        "props": {
+          "part": "top"
+        }
+      }
+    },
+    {
+      "id": "desk-body",
+      "type": "row",
+      "divider": {
+        "width": 1,
+        "color": "border",
+        "hover": "accent"
+      },
+      "children": [
+        {
+          "id": "sidebar",
+          "type": "block",
+          "size": {
+            "px": 250
+          },
+          "min": 190,
+          "max": 420,
+          "content": {
+            "mod": "desk",
+            "props": {
+              "part": "side"
+            }
+          }
+        },
+        {
+          "id": "work",
+          "type": "column",
+          "min": 360,
+          "size": {
+            "weight": 1
+          },
+          "children": [
+            {
+              "id": "desk-tabs",
+              "type": "block",
+              "size": {
+                "px": 40
+              },
+              "content": {
+                "mod": "desk",
+                "props": {
+                  "part": "tabs"
+                }
+              }
+            },
+            {
+              "id": "main",
+              "type": "block",
+              "content": {
+                "tab": "active",
+                "pane": {
+                  "gap": 1,
+                  "background": "background",
+                  "lone": true,
+                  "header": {
+                    "content": {
+                      "mod": "pane"
+                    },
+                    "height": 30
+                  },
+                  "border": {
+                    "width": 1,
+                    "color": "border"
+                  },
+                  "focus": {
+                    "width": 1,
+                    "color": "accent"
+                  }
+                }
+              }
+            }
+          ]
+        },
+        {
+          "id": "desk-board",
+          "type": "block",
+          "size": {
+            "px": 450
+          },
+          "min": 360,
+          "max": 800,
+          "content": {
+            "mod": "desk",
+            "props": {
+              "part": "board"
+            }
+          }
+        }
+      ]
+    }
   ]
 }

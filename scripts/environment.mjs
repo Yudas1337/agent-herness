@@ -1,13 +1,19 @@
 import { fileURLToPath } from 'node:url';
 import path from 'node:path';
 import { mkdirSync, readFileSync } from 'node:fs';
+import os from 'node:os';
 
 export const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const app = path.join(root, 'runtime', 'herdr-app', 'herdr-app.exe');
 export const core = path.join(root, 'runtime', 'core', 'hc.exe');
+const initialProfile = os.homedir();
+export function runtimeConfig() {
+  try { return JSON.parse(readFileSync(path.join(root, 'config-base', 'runtime.json'), 'utf8')); }
+  catch (error) { if (error.code === 'ENOENT') return { ownerProfile: initialProfile }; throw error; }
+}
 export function environment() {
   const env = { ...process.env };
-  const runtime = JSON.parse(readFileSync(path.join(root, 'config-base', 'runtime.json'), 'utf8'));
+  const runtime = runtimeConfig();
   env.HERDR_APP_HOME = path.join(root, 'config');
   env.XDG_CONFIG_HOME = path.join(root, 'config-base');
   env.XDG_STATE_HOME = path.join(root, 'data');
