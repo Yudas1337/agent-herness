@@ -1,5 +1,5 @@
 export const UNGROUPED = '__ungrouped__';
-const active = snapshot => snapshot.projects.filter(project => !project.archived && !project.removing);
+const active = snapshot => snapshot.projects.filter(project => !project.archived && !project.removing && !project.needsSetup);
 const keyOf = (project, groups) => groups.some(group => group.id === project.group) ? project.group : UNGROUPED;
 export function agentGroups(snapshot, query = '') {
   const groups = snapshot.groups || [], projects = active(snapshot), search = query.trim().toLowerCase();

@@ -26,6 +26,7 @@ export function sidebar(snapshot, workers, renderProject, view = null) {
     .child(button('sidebar-archives', t('Sesi diarsipkan') + ' ' + snapshot.workers.filter(worker => worker.archived).length, () => openForm('archived-workers')))
     .when(Boolean(view), el => el.child(div().h(22).px(8).text_size(9).text_color(view.projectDrag?.active ? C.lime : C.muted).truncate().child(view.projectDrag?.active ? (view.projectDrag.kind === 'group' ? t('Atur urutan grup: ') : t('Tarik repo ke grup: ')) + view.projectDrag.name : t('Tarik repo ke grup, atau tarik grup untuk mengurutkan.'))))
     .child(v_flex().flex_1().min_h(0).id('desk-worker-scroll').overflow_y_scrollbar().px(8).gap(12)
+      .when(Boolean(view?.sidebarScroll),el=>el.track_scroll(view.sidebarScroll))
       .when(Boolean(view), el => el.on_window_mouse_move(event => { view.projectDropViewport = event.bounds; }))
       .children(groups.map(group => {
         const projects = snapshot.projects.filter(project => project.group === group.id);

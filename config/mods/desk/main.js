@@ -2,9 +2,12 @@ import { PROVIDERS, providerName } from './provider-catalog.js';
 import { initNewProject, newProjectForm } from './project-create.js';
 import { initAgentPicker, agentProjectPicker } from './agent-project-picker.js';
 import { selectedAgentProject } from './agent-projects.js';
+import { initProfiles, profileForm } from './profiles.js';
+import { focusedWorker, revealWorker, revealIndex } from './explorer-selection.js';
+import { workerTabs, pinWorkerTab, closeWorkerTab } from './worker-tabs.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
-import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from 'gpui-base';
+import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
 import { agents, terminals, spaces, focused, theme, run, shared, setShared, setAgentOrder, exec, checking, appHome, props, openOverlay, closeOverlay, pickFolder, notify, window, setWindowTitle, nextCommand, writeTextFile, readTextFile } from 'herdr';
 import { C, STATUS, TASK_STATUS, PHASE, navItems, data, small, tag, button, openForm, openScreen, selectWorker } from './ui.js';
 import { inboxScreen, remoteScreen, kanbanScreen, summaryScreen, extraForm } from './screens.js';
@@ -38,7 +41,7 @@ function liveWorkers(data) {
     const a = live.get(w.terminal);
     const terminal = ts.get(w.terminal);
     const status = a?.status || w.observed || (w.status === 'error' ? 'error' : terminal?.program?.shell ? 'offline' : terminal?.state === 'live' ? 'unreported' : 'offline');
-    return { ...w, live: a, terminalInfo: terminal, status, selected: focused()?.terminal === w.terminal || focused()?.agent === w.terminal };
+    return { ...w, live: a, terminalInfo: terminal, status, selected: Boolean(w.terminal && (focused()?.terminal === w.terminal || focused()?.agent === w.terminal)) || Boolean(w.needsRestore && shared('desk.selectedWorker') === w.id) };
   });
 }
 
@@ -50,6 +53,8 @@ export default class Desk extends View {
     this.connectionProvider = props()?.provider || 'github';
     this.provider = 'claude'; this.role = props()?.role || 'worker';
     this.project = props()?.project || snapshot().projects[0]?.id || '';
+    initProfiles(this, cx);
+    if(props()?.part === 'side')this.sidebarScroll=ScrollHandle.new();
     initAgentPicker(this, snapshot());
     initNewProject(this, cx);
     const group = (snapshot().groups || []).find(group => group.id === props()?.group);
@@ -93,6 +98,7 @@ export default class Desk extends View {
           if (command === 'language-id' || command === 'desk.language-id') setLocale('id');
           if (command === 'browser' || command === 'desk.browser') open('browser');
           if (command === 'project' || command === 'desk.project') open('project-new');
+          if (command === 'profiles' || command === 'desk.profiles') open('profiles');
           if (command === 'help' || command === 'desk.help') open('help');
           if (command === 'worker' || command === 'desk.worker') open('worker');
           if (command === 'group' || command === 'desk.group') open('group');
@@ -213,6 +219,7 @@ export default class Desk extends View {
     });
   }
   async close(cx) {
+    this.sidebarScroll?.release();
     if (this.pendingConnection && !checking()) await exec('node', [appHome() + '/../scripts/desk.mjs', 'discard-connection', JSON.stringify({ file: this.pendingConnection })], { timeout: 5000 });
   }
   action(cx, command, payload, close = false) {
@@ -249,13 +256,17 @@ export default class Desk extends View {
   }
   top() { return toolbar(this); }
   side() {
-    const data = snapshot(); const workers = liveWorkers(data);
+    const data = snapshot(),focus=focused(),worker=focusedWorker(data,focus),key=(focus?.terminal||focus?.agent||focus?.tab||'')+':'+(worker?.id||'');
+    if(this.explorerFocus!==key){this.explorerFocus=key;if(worker)revealWorker(data,worker);}
+    const request=shared('desk.revealWorker');
+    if(request&&this.explorerRequest!==request.sequence){this.explorerRequest=request.sequence;const index=revealIndex(data,data.workers.find(row=>row.id===request.id));if(index!==null)this.sidebarScroll?.scroll_to_item(index);}
+    const workers = liveWorkers(data);
     setAgentOrder(workers.filter(w => w.live).map(w => w.terminal));
     return sidebar(data, workers, project => v_flex().gap(4)
-          .child(h_flex().px(6).py(6).gap(6).items_center().child(div().text_color(C.muted).child('▾')).child(div().flex_1().min_w(0).font_semibold().text_size(12).truncate().cursor_pointer().on_mouse_down('left', (event, cx) => { startProjectDrag(this, project, event); cx.stop_propagation(); }).tooltip(t('Tarik nama repo ke grup untuk memindahkan.')).child(project.name))
+          .child(h_flex().px(6).py(6).gap(6).items_center().child(div().id('toggle-project-' + project.id).cursor_pointer().on_click(() => setShared('desk.expandedProject', shared('desk.expandedProject') === project.id ? null : project.id)).text_color(C.muted).child(shared('desk.expandedProject') === project.id ? '▾' : '▸')).child(div().flex_1().min_w(0).font_semibold().text_size(12).truncate().cursor_pointer().on_mouse_down('left', (event, cx) => { startProjectDrag(this, project, event); cx.stop_propagation(); }).tooltip(t('Tarik nama repo ke grup untuk memindahkan.')).on_click(() => { if(this.suppressProjectClick === project.id) { this.suppressProjectClick = null; return; } setShared('desk.expandedProject', shared('desk.expandedProject') === project.id ? null : project.id); }).child(project.name))
             .child(div().id('project-group-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('project-group', { project: project.id })).tooltip(t('PINDAHKAN KE GRUP')).child('⋯'))
             .child(div().id('add-' + project.id).text_color(C.muted).cursor_pointer().on_click(() => open('worker', { project: project.id })).child('+')))
-          .children(workers.filter(w => w.project === project.id).map(w => {
+          .when(shared('desk.expandedProject') === project.id, el => el.children(workers.filter(w => w.project === project.id).map(w => {
             const task = data.tasks.filter(t => t.worker === w.id).at(-1);
             return v_flex().id('worker-' + w.id).p(10).gap(6).rounded(0).bg(w.selected ? C.selected : C.panel).border_l(2).border_color(w.selected ? C.lime : C.line).cursor_pointer().hover(s => s.bg(C.hover)).on_click(() => showWorker(w))
               .child(h_flex().gap(6).items_center().child(providerIcon(w.provider)).child(div().flex_1().font_semibold().text_size(12).truncate().child(w.name)).child(div().text_color(colorFor(w.status)).text_size(9).child('●')))
@@ -263,13 +274,23 @@ export default class Desk extends View {
               .child(h_flex().pl(15).gap(6).items_center().child(providerIcon(w.provider).size(14)).child(div().text_size(10).text_color(C.muted).child(t(`${providerName(w.provider)}${w.role === 'coordinator' ? t(' · koordinator') : ''}`))))
               .child(h_flex().gap(4).child(badge(t(PHASE[w.phase || 'build']), C.purple)).child(badge(t(statusNames[w.status]), colorFor(w.status))))
               .child(div().text_size(10).text_color(C.muted).truncate().child(w.next || task?.title || w.error || (w.status === 'offline' ? t('Buka sesi untuk melihat login / error') : t('Menunggu tugas'))));
-          })), this);
+          }))), this);
   }
   tabs() {
     const current = spaces().find(s => s.active);
+    const data = snapshot(), worker = focusedWorker(data, focused());
+    const focusKey = (focused()?.terminal || focused()?.agent || focused()?.tab || '')+':'+(worker?.id||'');
+    if (this.tabsFocus !== focusKey) { this.tabsFocus = focusKey; if(worker)revealWorker(data, worker); }
+    const tabs = workerTabs(data), selected=data.workers.find(row=>row.id===shared('desk.selectedWorker')&&row.needsRestore&&!row.archived), activeID = selected?.id || worker?.id || shared('desk.selectedWorker');
     return h_flex().size_full().px(10).gap(6).items_center().bg(C.bg).border_b_1().border_color(C.line)
-      .children((current?.tabs || []).map(tab => div().id('desk-tab-' + tab.id).px(12).py(7).rounded(0).text_size(11).bg(tab.active ? C.selected : C.panel).text_color(tab.active ? C.lime : C.muted).cursor_pointer().on_click(() => run('tab.select', { id: tab.id })).child(tab.name)))
-      .child(div().flex_1())
+      .child(h_flex().id('worker-tabs-scroll').flex_1().min_w(0).overflow_x_scrollbar().gap(4)
+        .children(tabs.map(tab => h_flex().id('worker-tab-'+tab.id).px(9).py(6).gap(7).items_center().bg(tab.id===activeID?C.selected:C.panel).border_b(2).border_color(tab.id===activeID?C.lime:C.line).cursor_pointer().on_click(()=>selectWorker(tab.worker))
+          .child(providerIcon(tab.worker.provider).size(14))
+          .child(div().max_w(170).truncate().text_size(11).text_color(tab.id===activeID?C.text:C.muted).child(tab.worker.name))
+          .child(div().id('pin-tab-'+tab.id).text_size(11).text_color(tab.pinned?C.lime:C.muted).tooltip(t(tab.pinned?'Lepas pin tab':'Pin tab')).on_click((_event,cx)=>{cx.stop_propagation();pinWorkerTab(tab.id);}).child(tab.pinned?'◆':'◇'))
+          .child(div().id('close-tab-'+tab.id).text_size(14).text_color(C.muted).tooltip(t('Tutup tab · sesi tetap tersimpan')).on_click((_event,cx)=>{cx.stop_propagation();const next=closeWorkerTab(snapshot(),tab.id,activeID);if(next)selectWorker(next);}).child('×'))))
+        .when(!worker,el=>el.children((current?.tabs||[]).filter(tab=>!data.workers.some(w=>!w.archived&&w.tab===tab.id&&w.space===current.id)).map(tab=>div().id('desk-tab-'+tab.id).px(12).py(7).text_size(11).bg(tab.active?C.selected:C.panel).cursor_pointer().on_click(()=>run('tab.select',{id:tab.id})).child(tab.name)))))
+      .child(btn('new-agent-tab', '+', () => open('worker')))
       .child(btn('desk-files', 'Files', () => run('mod.open', { name: 'files' })))
       .child(btn('desk-changes', 'Changes', () => openScreen('changes')));
   }
@@ -327,6 +348,7 @@ export default class Desk extends View {
         .child(div().pt(10).border_t_1().border_color(C.line).text_size(10).text_color(C.muted).child(t('LOKAL · CLAUDE CODE + CODEX + GEMINI · HERDR'))));
   }
   dialog(cx) {
+    if (['profiles','profile-project','profile-restore'].includes(props()?.mode)) return profileForm(this,cx);
     if (props()?.mode === 'project-new') return newProjectForm(this, cx);
     const mode = props().mode; const data = snapshot();
     if (mode === 'visual') return visualForm(this, cx);

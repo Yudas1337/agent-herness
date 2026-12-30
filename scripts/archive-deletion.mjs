@@ -1,3 +1,4 @@
+import { worktreeDir } from './environment.mjs';
 import { pathKey } from './platform.mjs';
 import { spawnSync } from 'node:child_process';
 import { existsSync, realpathSync, lstatSync, readlinkSync, openSync, readSync, closeSync } from 'node:fs';
@@ -8,7 +9,7 @@ import { gitCommand } from './git-command.mjs';
 const same = (a, b) => pathKey(a) === pathKey(b);
 const alive = pid => { try { process.kill(pid, 0); return true; } catch(error) { return error.code !== 'ESRCH'; } };
 export class ArchiveDeletion {
-  constructor(store, { invoke, worktreeRoot = path.join(root, 'worktrees') }) { this.store = store; this.invoke = invoke; this.worktreeRoot = path.resolve(worktreeRoot); }
+  constructor(store, { invoke, worktreeRoot = worktreeDir }) { this.store = store; this.invoke = invoke; this.worktreeRoot = path.resolve(worktreeRoot); }
   target(id) {
     const worker = this.store.list('workers').find(row => row.id === id) || this.store.get('sessionHistory', id);
     if (!worker.archived) throw Error('Only archived sessions can be permanently deleted');
@@ -38,6 +39,7 @@ export class ArchiveDeletion {
     return result.stdout;
   }
   folder(worker) {
+    if(worker.imported&&!worker.cwd)return {path:'',exists:false,dirty:false,status:'',head:''};
     const expected = worker.cwd ? path.resolve(worker.cwd) : '';
     if (!expected || !same(path.dirname(expected), this.worktreeRoot) || !/^[a-f0-9]{8}$/i.test(path.basename(expected))) throw Error('Only the original managed worker worktree folder can be deleted');
     if (this.store.list('projects').some(project => project.path && (same(project.path, expected) || existsSync(project.path) && same(realpathSync(project.path), expected)))) throw Error('This folder is registered as a repository; its code cannot be deleted here');

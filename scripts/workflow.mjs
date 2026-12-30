@@ -1,3 +1,4 @@
+import { worktreeDir } from './environment.mjs';
 import { pathKey, shellKind, shellCommand } from './platform.mjs';
 import path from 'node:path';
 import { randomUUID } from 'node:crypto';
@@ -27,7 +28,7 @@ export class Desk {
   snapshot() { return this.store.snapshot(); }
   addProject(p) {
     const info = inspectRepo(text(p.path, 'Path', 1000));
-    const existing = this.store.list('projects').find(x => pathKey(x.path) === pathKey(info.path));
+    const existing = this.store.list('projects').find(x => x.path && pathKey(x.path) === pathKey(info.path));
     if (existing) {
       if (existing.removing) throw Error('Repository removal is in progress');
       return existing.archived ? this.store.update('projects', existing.id, { archived: false, archivedAt: null }) : existing;
@@ -81,7 +82,7 @@ export class Desk {
     const role = p.role === 'coordinator' ? 'coordinator' : 'worker';
     const info = inspectRepo(project.path);
     const id = randomUUID();
-    const cwd = path.join(root, 'worktrees', id.slice(0, 8));
+    const cwd = path.join(worktreeDir, id.slice(0, 8));
     createWorktree(info.path, cwd, `desk/${id.slice(0, 8)}`);
     const worker = this.store.write(() => {
       const current = this.store.get('projects', project.id);

@@ -3,6 +3,7 @@ import { v_flex, h_flex } from 'gpui-base';
 import { openOverlay, closeOverlay, theme, props, shared, setShared, run } from 'herdr';
 import { locale } from './i18n.js';
 import { formatDate } from './i18n-core.js';
+import { revealWorker } from './explorer-selection.js';
 const tokens = { bg: 'chrome', panel: 'surface', card: 'raised', line: 'border', text: 'foreground', muted: 'muted', dim: 'dim', lime: 'accent', purple: 'ansi5', cyan: 'ansi6', pink: 'ansi13', orange: 'ansi3', green: 'ansi2', red: 'ansi1', onAccent: 'solid_foreground', selected: 'selected', hover: 'hover' };
 export const C = new Proxy({}, { get: (_target, key) => theme()[tokens[key]] || theme().foreground });
 export const STATUS = { working: 'KERJA', blocked: 'PUTUSAN', done: 'SELESAI', idle: 'IDLE', offline: 'BELUM AKTIF', starting: 'MEMULAI', unreported: 'SESI', error: 'ERROR' };
@@ -27,6 +28,7 @@ export function closeScreen() { closeOverlay(props().overlay); setShared('desk.s
 export function openForm(mode, extra = {}) { return openOverlay({ mod: 'desk', kind: 'dialog', width: 620, height: 620, props: { mode, ...extra } }); }
 export function selectWorker(worker) {
   if (!worker) return;
+  revealWorker(data(),worker);
   setShared('desk.selectedWorker', worker.id); setShared('desk.rightView', 'worker');
   if (worker.archived) return;
   if (worker.space) run('space.select', { id: worker.space });

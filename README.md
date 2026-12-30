@@ -32,6 +32,8 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Grouped toolbar** | Work, Code, and Integrations menus with vector icons; Appearance and Settings open compact popups. |
 | **Browser** | Save a localhost preview URL per project and open it in your system browser. |
 | **Account profiles** | Multiple GitHub/GitLab credentials on the same host, bound separately to each repository. |
+| **Workspace profiles** | Separate local workspaces with profile switching and portable JSON export/import for projects and saved session records. |
+| **Agent tabs** | Open several agent sessions across repositories, pin favorites to the left, and close/reopen tabs without archiving sessions. Explorer expands the selected agent's repository. |
 
 Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
@@ -65,6 +67,32 @@ Example coordinator request:
 > Propose a Claude backend worker and a Codex frontend worker for this project. Explain their scopes and wait for my decision in Inbox.
 
 Worktrees start from HEAD; uncommitted local changes are excluded. Moving a card updates its tracker stage; **Run** queues execution. Direct terminal conversations follow the provider's behavior and are outside the dashboard's two-task queue limit.
+
+## Workspace profiles and moving to another laptop
+
+Click the current profile name beside **Agent Desk**, or open **Settings → Workspace profiles**. Create several named profiles and switch between them. Each profile has its own database, groups, sessions, worktrees, integrations, and UI preferences. Switching opens the selected workspace and closes the previous window after the new window is ready; agents in the previous profile keep running.
+
+To move a workspace:
+
+1. Commit and push the source changes you want available on the other laptop.
+2. Open **Export / Import → Export to folder…** to save a portable JSON file.
+3. Install Agent Desk on the new laptop and import that file under a new profile name. Optionally choose a base folder containing existing clones. Matching folder names and origin repositories reconnect automatically.
+4. Switch to the imported profile. Under **Projects**, connect existing repository folders or clone the saved Git URLs into your chosen base folder. Configure Git account credentials on this device when needed.
+5. Open an imported active session and choose **Restore session**. It creates a new local worktree at the saved commit and starts a new provider session with the saved public handoff. If the commit is unavailable, fetch its branch first or explicitly choose **Use the current project HEAD**.
+
+Exports include groups, project remotes, active/archived session records, public reports, tasks, decision history, recorded events, observed usage metadata, and language/theme choices. They exclude source files, uncommitted changes, device paths, native terminal scrollback, private provider conversations, credentials, and provider login tokens. Public reports and task text may contain information you entered; handle the export as a private workspace document. Imported queued/running tasks return to the backlog and pending decisions are interrupted; importing never replays them.
+
+Profiles are local workspaces, separate from Git credential account profiles. Authenticate agent CLIs on each device. Switching profiles does not switch the CLI's own provider account. No cloud account or synchronization service is required.
+
+![Workspace profiles with demo data](docs/screenshots/workspace-profiles.png)
+
+## Agent tabs and Explorer
+
+Click an agent in Explorer to open its tab. Tabs collect sessions from different repositories and providers in one strip. Click **◇** to pin a tab to the left (**◆**), or **×** to remove it from the strip; the agent keeps running and its Explorer entry remains available. **Close & archive** is the separate session lifecycle action. The **+** in the tab strip opens Add Agent.
+
+Selecting an agent expands its containing group and repository. Other repositories stay collapsed; click a repository header to open or close it manually. Tab and pin choices are saved locally within the workspace.
+
+![Pinned agent tabs and selected repository in Explorer](docs/screenshots/worker-tabs.png)
 
 ## Create or clone a project
 

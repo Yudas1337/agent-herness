@@ -1,3 +1,4 @@
+import { stateDir } from './environment.mjs';
 import { openBrowser } from './platform.mjs';
 import { createServer } from 'node:http';
 import { randomBytes } from 'node:crypto';
@@ -9,7 +10,7 @@ import { root, environment } from './environment.mjs';
 import { JiraVault } from './jira.mjs';
 import { REDIRECT_URI, authorizationURL, validateCallback, exchangeCode } from './jira-oauth-core.mjs';
 const idOK = id => typeof id === 'string' && /^[a-f0-9-]{36}$/.test(id);
-const jobFile = id => { if (!idOK(id)) throw Error('Invalid Jira connection'); return path.join(root, 'data', 'jira-oauth-' + id + '.json'); };
+const jobFile = id => { if (!idOK(id)) throw Error('Invalid Jira connection'); return path.join(stateDir, 'jira-oauth-' + id + '.json'); };
 function state(id, value) { const file = jobFile(id); mkdirSync(path.dirname(file), { recursive: true }); const tmp = file + '.' + process.pid + '.tmp'; writeFileSync(tmp, JSON.stringify({ ...value, at: new Date().toISOString() })); renameSync(tmp, file); }
 export function oauthStatus(id) {
   try {
@@ -19,7 +20,7 @@ export function oauthStatus(id) {
   } catch (e) { if (e.code === 'ENOENT') return { status: 'idle' }; throw Error('Cannot read Jira sign-in status'); }
 }
 export function startOAuth(id) {
-  const vault = new JiraVault(path.join(root, 'data', 'jira-connections.json')); const row = vault.get(id);
+  const vault = new JiraVault(path.join(stateDir, 'jira-connections.json')); const row = vault.get(id);
   if (row.auth.type !== 'oauth') throw Error('This connection uses an API token');
   const current = oauthStatus(id);
   if (current.status === 'pending') return current;
@@ -29,7 +30,7 @@ export function startOAuth(id) {
   return { status: 'pending', message: 'Complete Jira sign-in in the browser' };
 }
 async function serve(id) {
-  const vault = new JiraVault(path.join(root, 'data', 'jira-connections.json')); const row = vault.get(id);
+  const vault = new JiraVault(path.join(stateDir, 'jira-connections.json')); const row = vault.get(id);
   const nonce = randomBytes(32).toString('hex'); let working = false;
   const server = createServer(async (request, response) => {
     response.setHeader('Content-Type', 'text/plain; charset=utf-8'); response.setHeader('Cache-Control', 'no-store');

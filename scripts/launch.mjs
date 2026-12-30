@@ -1,3 +1,4 @@
+import { stateDir } from './environment.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { openSync, existsSync, unlinkSync } from 'node:fs';
 import { setTimeout as pause } from 'node:timers/promises';
@@ -6,11 +7,19 @@ import { app, core, environment, root } from './environment.mjs';
 import { assertResetSafe, nativeStatus } from './native-status.mjs';
 import { DeskStore } from './store.mjs';
 import { formatLaunchFailure } from './launch-errors.mjs';
+import { readProfiles } from './profile-paths.mjs';
+import { prepareProfile } from './profiles.mjs';
+import { workspaceProfile } from './environment.mjs';
 async function main() {
+if (!process.env.AGENT_DESK_PROFILE) {
+  const selected=readProfiles(root).active;
+  if(selected!=='default') { const result=spawnSync(process.execPath,[path.join(root,'scripts','launch.mjs')],{env:{...process.env,AGENT_DESK_PROFILE:selected},cwd:root,stdio:'inherit',windowsHide:true});process.exitCode=result.status??1;return; }
+}
+prepareProfile(root,workspaceProfile);
 if (!existsSync(app) || !existsSync(core) || !existsSync(path.join(root, 'config-base', 'runtime.json'))) throw Error('Jalankan node scripts/install.mjs dari terminal terlebih dahulu.');
 const env = environment();
 const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
-const marker = path.join(root, 'data', 'reopen-from-windows');
+const marker = path.join(stateDir, 'reopen-from-windows');
 const needsReopen = existsSync(marker);
 if (needsReopen) {
   const ensure = run(core, ['server', 'start']);
@@ -28,7 +37,7 @@ if (needsReopen) {
       current.stdout = JSON.stringify(list);
     }
   }
-  const store = new DeskStore(path.join(root, 'data', 'desk.sqlite'));
+  const store = new DeskStore(path.join(stateDir, 'desk.sqlite'));
   try { assertResetSafe(current, store.list('tasks')); } finally { store.close(); }
   console.log('Menyiapkan ulang sesi pengujian dengan akses akun Windows kamu. Riwayat dan worktree tetap disimpan.');
   run(app, ['do', 'window.close']);
@@ -41,7 +50,7 @@ if (needsReopen) {
   const start = run(core, ['server', 'start']);
   if (start.status !== 0) throw Error(start.stderr || 'Core tidak bisa dimulai');
 }
-const log = openSync(path.join(root, 'data', 'monitor.log'), 'a');
+const log = openSync(path.join(stateDir, 'monitor.log'), 'a');
 const monitor = spawn(process.execPath, [path.join(root, 'scripts', 'monitor.mjs')], { env, cwd: root, detached: true, stdio: ['ignore', log, log], windowsHide: true });
 monitor.on('error', error => console.error('Monitor:', error.message));
 monitor.unref();

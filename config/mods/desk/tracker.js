@@ -33,7 +33,8 @@ export function workerPanel(view, cx) {
       .when(Boolean(worker), el => el
         .child(h_flex().gap(6).flex_wrap()
           .child(button('worker-copy-context', t('Salin handoff'), (_e, cx) => view.copyContext(cx, worker.id)))
-          .when(!worker.archived && ['offline','error'].includes(worker.observed || worker.status), el => el.child(button('worker-retry', t('Coba lagi / Mulai'), (_e, cx) => view.action(cx, 'restart', { worker: worker.id }), true)))
+          .when(Boolean(worker.needsRestore),el=>el.child(button('worker-restore',t('Pulihkan sesi'),()=>openForm('profile-restore',{worker:worker.id}),true)))
+          .when(!worker.archived && !worker.needsRestore && ['offline','error'].includes(worker.observed || worker.status), el => el.child(button('worker-retry', t('Coba lagi / Mulai'), (_e, cx) => view.action(cx, 'restart', { worker: worker.id }), true)))
           .when(!worker.archived, el => el.child(button('worker-archive', t('Tutup & arsipkan'), () => openForm('session-archive', { worker: worker.id }))))
           .when(Boolean(worker.archived), el => el.child(tag(t('DIARSIPKAN'), C.muted))))
         .when(Boolean(view.workerError), el => el.child(blank(t('Detail belum tersedia'), view.workerError)))
@@ -50,7 +51,7 @@ export function workerPanel(view, cx) {
           .child(section(t('03 / AKTIVITAS TERBARU'), C.orange)).child(timeline(history.slice(0, 5), 'recent')))
         .when(tab === 'detail', el => el
           .child(section(t('01 / SESI & REPO'), C.purple))
-          .children([['PROVIDER', worker?.provider], [t('PERAN'), worker?.role], [t('FASE'), t(PHASE[worker?.phase || 'build'])], ['TERMINAL', worker?.terminal], ['WORKTREE', worker?.cwd], ['BRANCH', detail?.git?.branch], ['HEAD', detail?.git?.head], [t('LANGKAH BERIKUT'), worker?.next]].map(([key, value]) => v_flex().gap(5).p(10).bg(C.panel).child(small(key)).child(div().text_size(10).child(value || '—'))))
+          .children([['PROVIDER', worker?.provider], [t('PERAN'), worker?.role], [t('FASE'), t(PHASE[worker?.phase || 'build'])], ['TERMINAL', worker?.terminal], ['WORKTREE', worker?.cwd], ['BRANCH', detail?.git?.branch || worker?.branch], ['HEAD', detail?.git?.head || worker?.head], [t('LANGKAH BERIKUT'), worker?.next]].map(([key, value]) => v_flex().gap(5).p(10).bg(C.panel).child(small(key)).child(div().text_size(10).child(value || '—'))))
           .child(section(t('02 / PERUBAHAN LOKAL'), C.cyan)).child(blank(detail?.git?.status || t('Working tree bersih / belum dibaca'), detail?.git?.diff || ''))
           .child(section(t('03 / COMMIT TERAKHIR'), C.lime)).child(blank(detail?.git?.commits || t('Belum tersedia'))))
         .when(tab === 'history', el => el.child(h_flex().justify_between().child(section('02 / TIMELINE', C.purple)).child(tag(String(history.length), C.purple))).child(timeline(history)).when(!history.length, el => el.child(small(t('Riwayat mulai dicatat sejak tracker diaktifkan.')))))));

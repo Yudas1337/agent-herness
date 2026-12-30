@@ -1,6 +1,7 @@
 const contains = (bounds, point) => bounds && point && point.x >= bounds.x && point.y >= bounds.y && point.x < bounds.x + bounds.width && point.y < bounds.y + bounds.height;
 export function startProjectDrag(view, project, event) {
   if (view.busy || event.button !== 'left') return;
+  view.suppressProjectClick = null;
   view.projectDrag = { kind: 'project', project: project.id, name: project.name, start: event.position, active: false };
   view.handle?.focus();
 }
@@ -44,6 +45,7 @@ export function finishProjectDrag(view, snapshot, event, cx) {
     if (order.join() !== current.join()) view.action(cx, 'group-reorder', { groups: order });
     return;
   }
+  view.suppressProjectClick = drag.project;
   const project = snapshot.projects.find(project => project.id === drag.project);
   if (!target || !project || target.group !== null && !(snapshot.groups || []).some(group => group.id === target.group) || (project.group || null) === target.group) return;
   view.action(cx, 'group-assign', { project: project.id, group: target.group });

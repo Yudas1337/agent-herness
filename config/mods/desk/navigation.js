@@ -24,13 +24,14 @@ function tool(id, symbol, text, action, selected = false) {
 const groups = {
   work: [['inbox', 'inbox', 'Inbox'], ['kanban', 'board', 'Kanban'], ['summary', 'chart', 'Ringkasan'], ['worker', 'agents', 'Worker']],
   code: [['files', 'folder', 'Files'], ['changes', 'branch', 'Changes'], ['pr', 'branch', 'PR / MR'], ['issue', 'issue', 'Issue']],
-  integrations: [['jira', 'link', 'Jira Cloud'], ['connect', 'key', 'Koneksi akun']]
+  integrations: [['jira', 'link', 'Jira Cloud'], ['connect', 'key', 'GitHub / GitLab']]
 };
 export function openToolbar(menu) { return openOverlay({ mod: 'desk', kind: 'popup', at: 'pointer', width: 290, height: 330, props: { mode: 'toolbar-menu', menu } }); }
 export function toolbar(view) {
   const snapshot = data(); const pending = snapshot.decisions.filter(row => row.status === 'pending').length;
   return h_flex().size_full().px(12).gap(8).items_center().bg(C.bg).border_b_1().border_color(C.line)
-    .child(icon('agents')).child(div().font_semibold().text_size(12).child('AGENT DESK')).child(div().flex_1())
+    .child(icon('agents')).child(div().font_semibold().text_size(12).child('AGENT DESK'))
+    .child(button('toolbar-profile',snapshot.profile?.name||'Default',()=>openForm('profiles')).w(110).truncate().tooltip(t('Profil workspace'))).child(div().flex_1())
     .child(tool('toolbar-work', 'board', t('Pekerjaan') + (pending ? ' · ' + pending : '') + ' ▾', () => openToolbar('work')))
     .child(tool('toolbar-code', 'branch', 'Code ▾', () => openToolbar('code')))
     .child(tool('toolbar-integrations', 'link', t('Integrasi') + ' ▾', () => openToolbar('integrations')))
@@ -63,6 +64,7 @@ export function toolbarMenu(view, cx) {
     .child(row('codex-colors', 'palette', (shared('desk.codexColors') || 'terminal') === 'native' ? 'Codex: Warna bawaan' : 'Codex: Ikuti warna terminal', (_e, cx) => cx.spawn(cx => toggleCodexColors(cx))))
     .child(small(t('Mode dan tema disimpan otomatis.')));
   if (p.menu === 'settings') return frame.child(small(t('PENGATURAN')))
+    .child(row('profiles','agents','Profil workspace',()=>{close();openForm('profiles');}))
     .child(small(t('BAHASA')))
     .child(h_flex().gap(8).child(button('menu-language-en', 'English', () => setLocale('en'), locale() === 'en')).child(button('menu-language-id', 'Indonesia', () => setLocale('id'), locale() === 'id')))
     .child(row('archives', 'archive', 'Sesi diarsipkan', () => { close(); openForm('archived-workers'); }))

@@ -1,3 +1,4 @@
+import { stateDir, configDir } from './environment.mjs';
 import { openBrowser } from './platform.mjs';
 import { spawn, spawnSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
@@ -12,6 +13,10 @@ import { JiraVault, JiraService, jiraSite } from './jira.mjs';
 import { startOAuth, oauthStatus } from './jira-oauth.mjs';
 import { ArchiveDeletion } from './archive-deletion.mjs';
 import { NewProjects } from './project-create.mjs';
+import { WorkspaceProfiles } from './profiles.mjs';
+import { workspaceProfile } from './environment.mjs';
+import { SessionRestorer } from './restore-session.mjs';
+import { setTimeout as pause } from 'node:timers/promises';
 import { WorkerSessions } from './sessions.mjs';
 import { summarize } from './summary.mjs';
 import { assignConnection } from './connection-profiles.mjs';
@@ -20,6 +25,10 @@ import { repositoryRemote, syncRepository } from './repository.mjs';
 
 const [command = 'help', input = '{}'] = process.argv.slice(2);
 const help = {
+  'profile-list': {}, 'profile-create': {name:'new workspace profile name'}, 'profile-switch': {id:'workspace profile id'},
+  'profile-export': {directory:'existing export directory'}, 'profile-import': {file:'absolute profile JSON path',name:'new profile name',baseFolder:'optional existing source base folder'},
+  'profile-attach': {project:'imported project-id',path:'existing local Git repository'}, 'profile-clone': {project:'imported project-id',baseFolder:'existing parent directory',url:'optional missing Git URL',profile:'optional Git account profile'},
+  'profile-restore': {worker:'imported session-id',useProjectHead:'optional boolean; explicit fallback when original commit is unavailable'},
   'project-create': { mode: 'init|clone', name: 'project and new folder name', baseFolder: 'existing absolute parent folder', url: 'optional HTTPS/SSH origin; required for clone', profile: 'optional saved HTTPS profile', group: 'optional group-id' },
   snapshot: {}, tick: {}, 'add-project': { path: 'absolute git repo', name: 'project name' },
   'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', focus: false },
@@ -59,17 +68,17 @@ else {
   let store;
   try {
     if (!Object.hasOwn(help, command)) throw Error('Command tidak dikenal. Jalankan desk help');
-    const credentials = new Credentials(path.join(root, 'data', 'connections.json'));
+    const credentials = new Credentials(path.join(stateDir, 'connections.json'));
     let payload;
     if (command === 'connect') {
       if (!input.startsWith('@')) throw Error('Gunakan file koneksi sementara agar token tidak masuk argumen proses');
-      payload = consumeConnectionFile(input.slice(1), path.join(root, 'config', 'data'), value => ({ connection: credentials.save(value) }));
+      payload = consumeConnectionFile(input.slice(1), path.join(configDir, 'data'), value => ({ connection: credentials.save(value) }));
     } else if (command === 'jira-connect') {
       if (!input.startsWith('@')) throw Error('Use a temporary connection file so secrets do not enter process arguments');
       payload = { file: input.slice(1) };
     } else payload = JSON.parse(input.startsWith('@') ? readFileSync(path.resolve(input.slice(1)), 'utf8').replace(/^\uFEFF/, '') : input);
     if (!payload || typeof payload !== 'object' || Array.isArray(payload)) throw Error('Input harus object JSON');
-    store = new DeskStore(path.join(root, 'data', 'desk.sqlite'));
+    store = new DeskStore(path.join(stateDir, 'desk.sqlite'));
     const desk = new Desk(store, { invoke(target, args) {
       const result = spawnSync(target === 'hc' ? core : app, args, { env: environment(), cwd: root, encoding: 'utf8', windowsHide: true, timeout: 90000, maxBuffer: 4 * 1024 * 1024 });
       if (result.error || result.status !== 0) throw Error(result.error?.message || result.stderr.trim() || result.stdout.trim() || 'Command gagal');
@@ -79,11 +88,21 @@ else {
     const tracker = new Tracker(store);
     const groups = new ProjectGroups(store);
     const scm = new SourceControl(store, { credentials });
-    const jira = new JiraService(store, new JiraVault(path.join(root, 'data', 'jira-connections.json')));
+    const jira = new JiraService(store, new JiraVault(path.join(stateDir, 'jira-connections.json')));
     const sessions = new WorkerSessions(store, { invoke: desk.invoke });
     const archiveDeletion = new ArchiveDeletion(store, { invoke: desk.invoke });
+    const profiles = new WorkspaceProfiles(root,{current:workspaceProfile,store,desk,credentials,launch:async id=>{
+      const env=environment(id),result=spawnSync(process.execPath,[path.join(root,'scripts','launch.mjs')],{env,cwd:root,encoding:'utf8',windowsHide:true,timeout:30000});
+      if(result.status!==0)throw Error('Could not open the selected profile. The current window remains available.');
+      const deadline=Date.now()+25000;
+      while(Date.now()<deadline){if(spawnSync(app,['status'],{env,encoding:'utf8',windowsHide:true,timeout:1500}).status===0)return;await pause(150);}
+      throw Error('The selected profile window is not ready. Retry from the current profile.');
+    }});
     const handlers = {
-      snapshot: () => desk.snapshot(), tick: () => {
+      'profile-list': () => profiles.list(), 'profile-create': () => profiles.create(payload), 'profile-switch': () => profiles.activate(payload),
+      'profile-export': () => profiles.export(payload), 'profile-import': () => profiles.import(payload), 'profile-attach': () => profiles.attach(payload), 'profile-clone': () => profiles.clone(payload),
+      'profile-restore': () => new SessionRestorer(store,{invoke:desk.invoke}).restore(payload),
+      snapshot: () => ({...desk.snapshot(),profile:profiles.info()}), tick: () => {
         const result = desk.tick();
         if (store.list('jiraSites').some(site => site.autoSync && (!site.lastSyncAttempt || Date.now() - Date.parse(site.lastSyncAttempt) >= site.intervalSeconds * 1000))) {
           const sync = spawn(process.execPath, [path.join(root, 'scripts', 'desk.mjs'), 'jira-auto-sync'], { env: environment(), cwd: root, detached: true, stdio: 'ignore', windowsHide: true });
@@ -95,7 +114,7 @@ else {
       'git-status': () => scm.status(payload), 'git-diff': () => scm.diff(payload), 'git-stage': () => scm.stage(payload), 'git-unstage': () => scm.unstage(payload),
       'git-commit': () => scm.commit(payload), 'git-fetch': () => scm.fetch(payload), 'git-push': () => scm.push(payload),
       'archive-delete-info': () => archiveDeletion.info(payload), 'archive-delete': () => archiveDeletion.remove(payload), 'project-remove': () => sessions.removeProject(payload), 'worker-archive': () => sessions.archive(payload), 'worker-context': () => sessions.context(payload),
-      'jira-connect': () => consumeConnectionFile(payload.file, path.join(root, 'config', 'data'), value => jira.connect(value)),
+      'jira-connect': () => consumeConnectionFile(payload.file, path.join(configDir, 'data'), value => jira.connect(value)),
       'jira-search': () => jira.search(payload), 'jira-import': () => jira.importIssues(payload),
       'jira-transitions': () => jira.transitions(payload), 'jira-transition': () => jira.transition(payload),
       'jira-auto-sync': () => jira.syncLinked(), 'jira-sync': () => jira.syncLinked(payload),
@@ -119,10 +138,11 @@ else {
       progress: () => tracker.progress(payload), 'task-create': () => tracker.createTask(payload), 'task-move': () => tracker.moveTask(payload), 'task-queue': () => desk.queueTask(payload),
       'worker-detail': () => tracker.worker(payload), summary: () => summarize({ ...store.snapshot(), events: store.eventsSince(new Date(Date.now() - 32 * 86400000).toISOString()) }, Number(payload.days || 7)),
       'connection-assign': () => assignConnection(store, credentials, payload), connections: () => credentials.list(), connect: () => payload.connection,
-      'discard-connection': () => discardConnectionFile(payload.file, path.join(root, 'config', 'data')),
+      'discard-connection': () => discardConnectionFile(payload.file, path.join(configDir, 'data')),
       'repo-info': () => { const p = store.get('projects', payload.project); try { return { project: p.id, remote: repositoryRemote(p.path, credentials) }; } catch (e) { return { project: p.id, error: e.message, remote: null }; } },
       'repo-sync': async () => {
-        const projects = payload.project ? [store.get('projects', payload.project)] : store.list('projects').filter(project => !project.archived);
+        const projects = payload.project ? [store.get('projects', payload.project)] : store.list('projects').filter(project => !project.archived && !project.needsSetup);
+        if(projects.some(project=>project.needsSetup))throw Error('Connect this imported project before syncing its repository.');
         const result = []; for (const p of projects) result.push(await syncRepository(store, credentials, p.id));
         return result;
       },

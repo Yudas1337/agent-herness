@@ -33,6 +33,6 @@ export class Tracker {
   worker(p) {
     const worker = this.store.list('workers').find(worker => worker.id === p.worker) || this.store.get('sessionHistory', p.worker);
     const git = args => { try { return execFileSync('git', ['-C', worker.cwd, ...args], { encoding: 'utf8', timeout: 10000, windowsHide: true, stdio: ['ignore', 'pipe', 'pipe'] }).trim(); } catch { return null; } };
-    return { worker, history: this.store.history({ worker: worker.id }), tasks: this.store.list('tasks').filter(t => t.worker === worker.id), decisions: this.store.list('decisions').filter(q => (worker.historyTerminal || worker.terminal) && q.to === (worker.historyTerminal || worker.terminal) || q.proposal?.worker === worker.id), git: worker.cwd ? { branch: git(['branch', '--show-current']), head: git(['rev-parse', '--short', 'HEAD']), status: git(['status', '--short']), diff: git(['diff', '--stat']), commits: git(['log', '-5', '--format=%h %s']) } : null };
+    return { worker, history: this.store.history({ worker: worker.id }), tasks: this.store.list('tasks').filter(t => t.worker === worker.id), decisions: this.store.list('decisions').filter(q => q.worker === worker.id || (worker.historyTerminal || worker.terminal) && q.to === (worker.historyTerminal || worker.terminal) || q.proposal?.worker === worker.id), git: worker.cwd ? { branch: git(['branch', '--show-current']), head: git(['rev-parse', '--short', 'HEAD']), status: git(['status', '--short']), diff: git(['diff', '--stat']), commits: git(['log', '-5', '--format=%h %s']) } : null };
   }
 }

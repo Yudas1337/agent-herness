@@ -12,7 +12,7 @@ export function element() { let node; node = new Proxy({}, {get(_t,key) {
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
-export const InputState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null;
+export const InputState={new:()=>({on(){}})}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
@@ -31,6 +31,9 @@ const { sourceControlScreen } = await import('../config/mods/desk/source-control
 const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
 const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
+const { profileForm } = await import('../config/mods/desk/profiles.js');
+const { focusedWorker, revealWorker, revealIndex } = await import('../config/mods/desk/explorer-selection.js');
+const { workerTabs, pinWorkerTab, closeWorkerTab } = await import('../config/mods/desk/worker-tabs.js');
 const { element } = await import(hostURL);
 const snapshot = { decisions: [],
   projects: [{ id: 'p1', name: 'Koordinator' }],
@@ -39,6 +42,38 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('opening workers reveals only their project and retains other group collapse choices', () => {
+  reset();const state={...snapshot,groups:[{id:'g1'},{id:'g2'}],projects:[{id:'p1',group:'g1'},{id:'p2',group:'g1'}],workers:[{id:'w1',project:'p1',terminal:'t1',tab:'a',space:'s'},{id:'w2',project:'p2',terminal:'t2',tab:'b',space:'s'}]};
+  context.shared['desk.collapsedGroups']={g1:true,g2:true};
+  revealWorker(state,state.workers[0]);assert.equal(context.shared['desk.expandedProject'],'p1');
+  revealWorker(state,state.workers[1]);assert.equal(context.shared['desk.expandedProject'],'p2');
+  assert.deepEqual(context.shared['desk.collapsedGroups'],{g1:false,g2:true});
+  assert.equal(focusedWorker(state,{terminal:'t2'}).id,'w2');assert.equal(focusedWorker(state,{}),null);assert.equal(revealIndex(state,state.workers[1]),0);
+  assert.equal(workerTabs(state).length,2);
+});
+
+test('worker tabs pin first, close without archiving and reopen from Explorer without duplicates',()=>{
+  reset();const state={...snapshot,workers:[...snapshot.workers,{id:'w2',project:'p1'},{id:'w3',project:'p1'}]};
+  for(const worker of state.workers)revealWorker(state,worker);
+  pinWorkerTab('w2');assert.deepEqual(workerTabs(state).map(tab=>tab.id),['w2','w1','w3']);
+  assert.equal(closeWorkerTab(state,'w1','w1').id,'w3');assert.equal(state.workers[0].archived,undefined);
+  assert.equal(closeWorkerTab(state,'w2','w3'),null);assert.equal(workerTabs(state).length,1);
+  revealWorker(state,state.workers[0]);revealWorker(state,state.workers[0]);assert.deepEqual(workerTabs(state).map(tab=>tab.id),['w3','w1']);
+  state.workers[0].archived=true;assert.deepEqual(workerTabs(state).map(tab=>tab.id),['w3']);
+});
+
+test('profile dialogs render create, transfer, reconnect and restore controls in EN/ID',()=>{
+  for(const language of ['en','id'])for(const mode of ['profiles','profile-project','profile-restore']){
+    reset(language);context.props={mode,project:'p1',worker:'w1'};
+    const current={...view(),profileRows:[{id:'default',name:'Workspace',current:true},{id:'second',name:'Personal'}],profileName:{},profileImportName:{},profileFile:{},profileBase:{},profileURL:{value:()=>''},profileAccounts:[]};
+    for(const tab of mode==='profiles'?['profiles','transfer','projects']:['profiles']){
+      current.profileTab=tab;context.text=[];assert.doesNotThrow(()=>profileForm(current,{}));
+      if(mode==='profiles'&&tab==='transfer')assert.ok(context.text.includes(language==='en'?'IMPORT AS A NEW PROFILE':'IMPOR SEBAGAI PROFIL BARU'));
+      if(mode==='profile-restore')assert.ok(context.text.some(text=>text.includes(language==='en'?'Use the current project HEAD':'Gunakan HEAD proyek saat ini')));
+    }
+  }
+});
 
 test('agent creation shows groups first and searches projects only within the selected group in EN/ID', () => {
   const state={...snapshot,groups:[{id:'g1',name:'Workspace'},{id:'g2',name:'Side projects'}],projects:[{id:'p1',name:'Mobile',group:'g1',path:'/work/mobile'},{id:'p2',name:'API',group:'g1',path:'/work/api'},{id:'p3',name:'Personal',group:'g2'}]};

@@ -12,8 +12,8 @@ export function inspectRepo(folder) {
     return { path: realpathSync(repo), head, dirty: Boolean(git(repo, ['status', '--porcelain'])) };
   } catch { throw Error('Pilih repo Git lokal yang memiliki minimal satu commit'); }
 }
-export function createWorktree(repo, destination, branch) {
+export function createWorktree(repo, destination, branch, reference = 'HEAD') {
   mkdirSync(path.dirname(destination), { recursive: true });
-  git(repo, ['worktree', 'add', '-b', branch, destination, 'HEAD']);
+  git(repo, ['worktree', 'add', '-b', branch, destination, reference]);
   return destination;
 }

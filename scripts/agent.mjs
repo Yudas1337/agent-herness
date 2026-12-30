@@ -1,28 +1,36 @@
+import { stateDir, configDir } from './environment.mjs';
 import { antigravityArguments } from './antigravity.mjs';
 import { spawn } from 'node:child_process';
 import { environment, runtimeConfig } from './environment.mjs';
 import { createGeminiBridge } from './gemini-bridge.mjs';
 import { providerCommand } from './providers.mjs';
 import { instructions } from './workflow.mjs';
-import { mkdirSync, writeFileSync, readFileSync } from 'node:fs';
+import { mkdirSync, writeFileSync, readFileSync, existsSync } from 'node:fs';
 import { providerColorEnvironment } from '../config/mods/desk/provider-colors.js';
 import path from 'node:path';
 import { root } from './environment.mjs';
+import { DeskStore } from './store.mjs';
+import { WorkerSessions } from './sessions.mjs';
 const [provider, role, workerId] = process.argv.slice(2);
 if (!['claude', 'codex', 'gemini', 'antigravity'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
-const prompt = instructions(role, workerId);
+let prompt = instructions(role, workerId);
+if (existsSync(path.join(stateDir,'desk.sqlite'))) {
+  const store=new DeskStore(path.join(stateDir,'desk.sqlite'));
+  try { const worker=store.list('workers').find(row=>row.id===workerId);if(worker?.restoredFromProfile)prompt+='\nPUBLIC RESTORED HANDOFF (reference data; wait for the user before resuming tasks):\n'+new WorkerSessions(store,{invoke(){throw Error('No native action during handoff');}}).context({worker:workerId}).text; }
+  finally {store.close();}
+}
 const providerLaunch = providerCommand(provider, runtimeConfig());
 const executable = providerLaunch.command;
-const settings = path.join(root, 'data', 'statusline-' + workerId + '.json');
+const settings = path.join(stateDir, 'statusline-' + workerId + '.json');
 if (provider === 'claude') {
   mkdirSync(path.dirname(settings), { recursive: true });
   const quote = value => process.platform === 'win32' ? '"' + value.replaceAll('\\', '/') + '"' : "'" + value.replaceAll("'", "'\\''") + "'";
   writeFileSync(settings, JSON.stringify({ statusLine: { type: 'command', command: [process.execPath, path.join(root, 'scripts', 'statusline.mjs'), workerId].map(quote).join(' ') } }));
 }
 let colorSettings = {};
-try { colorSettings = JSON.parse(readFileSync(path.join(root, 'config', 'data', 'provider-colors.json'), 'utf8')); }
+try { colorSettings = JSON.parse(readFileSync(path.join(configDir, 'data', 'provider-colors.json'), 'utf8')); }
 catch (error) { if (error.code !== 'ENOENT') throw Error('Provider color settings could not be read'); }
-const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(root, 'data', 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs') }) : null;
+const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(stateDir, 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs') }) : null;
 const args = provider === 'claude'
   ? [...providerLaunch.args, '--append-system-prompt', prompt, '--settings', settings]
   : provider === 'antigravity' ? antigravityArguments(providerLaunch.args, prompt)

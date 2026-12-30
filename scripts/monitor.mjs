@@ -1,9 +1,10 @@
+import { stateDir } from './environment.mjs';
 import { openSync, readFileSync, writeFileSync, closeSync, unlinkSync } from 'node:fs';
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { root, environment } from './environment.mjs';
 environment();
-const lock = path.join(root, 'data', 'monitor.pid');
+const lock = path.join(stateDir, 'monitor.pid');
 try {
   const pid = Number(readFileSync(lock, 'utf8'));
   if (pid > 0) { try { process.kill(pid, 0); process.exit(0); } catch (e) { if (e.code !== 'ESRCH') process.exit(0); } }
