@@ -31,6 +31,6 @@ export function connectionForm(view, cx) {
       .when(view.gitAuthType === 'password', el => el.child(small(t('Hanya Git HTTPS jika server mengizinkan. PR/Issue dan akun 2FA memerlukan PAT.'))))
       .child(small(t('Nama profil yang sama pada host yang sama memperbarui PAT profil itu. Repo lain tetap memakai pilihannya.'))))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-    .child(h_flex().gap(6).justify_end().child(button('connect-cancel', t('TUTUP'), () => { if(!view.busy) closeOverlay(p.overlay); }))
+    .child(h_flex().gap(6).justify_end()
       .child(button('connect-save', view.busy ? t('MENYIMPAN…') : t('SIMPAN & GUNAKAN'), (_e, cx) => view.connect(cx), true)));
 }

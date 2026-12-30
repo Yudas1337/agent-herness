@@ -342,6 +342,8 @@ HTTP fixtures; screenshots do not represent a connected Jira account.
 
 Dashboard navigation, controls, task status labels, forms, charts, help, and dates follow the selected language. Project names, task descriptions, worker reports, code, and provider output retain their original text. Herdr's upstream panels and provider terminals keep their own language settings. This README is maintained in English.
 
+Agent Desk dialogs and popups close with **×** in the upper-right corner or **Esc**. Footer actions are reserved for operations such as saving, starting a session, or deleting records. Closing is disabled while a protected operation is in progress. Scrollable agent forms and project lists reserve space beside the scrollbar so it does not cover input borders or selection controls.
+
 ## Twenty themes
 
 ![Theme picker](docs/screenshots/themes.png)

@@ -64,7 +64,7 @@ export function jiraForm(view, cx) {
       .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
       .child(h_flex().gap(6).justify_end()
         .child(button('jira-transition-open', t('Buka Jira'), (_e, cx) => view.action(cx, 'jira-open', { task: p.task })))
-        .child(button('jira-transition-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+
         .child(button('jira-transition-apply', view.busy ? t('MEMPROSES…') : t('Terapkan di Jira'), (_e, cx) => { if (choice && !choice.requiredFields.length && !view.busy) view.action(cx, 'jira-transition', { task: p.task, transition: choice.id }, true); }, true).when(!choice || view.busy, el => el.opacity(0.5))));
   }
   const field = (title, input, hint = '') => v_flex().gap(5).child(small(t(title))).child(Input.new(input).h(32).px(8).bg(C.panel).border_1().border_color(C.line).text_size(11)).when(Boolean(hint), el => el.child(small(t(hint))));
@@ -85,6 +85,6 @@ export function jiraForm(view, cx) {
       .child(field('INTERVAL SYNC · DETIK', view.jiraInterval))
       .child(small(t('Secret dilindungi akun desktop lewat DPAPI atau Keychain, bukan di Git atau shared UI.'))))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-    .child(h_flex().gap(6).justify_end().child(button('jira-connect-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+    .child(h_flex().gap(6).justify_end()
       .child(button('jira-connect-save', view.busy ? t('MENYIMPAN…') : t(view.jiraAuthType === 'oauth' ? 'Simpan & login browser' : 'SIMPAN KONEKSI'), (_e, cx) => view.connectJira(cx), true)));
 }

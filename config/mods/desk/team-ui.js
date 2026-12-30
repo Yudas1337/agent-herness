@@ -1,6 +1,6 @@
 import {div} from 'gpui-kit';
 import {v_flex,h_flex,Textarea,TextareaState} from 'gpui-base';
-import {props,checking,closeOverlay} from 'herdr';
+import {props,checking} from 'herdr';
 import {C,data,small,tag,button,date} from './ui.js';
 import {t} from './i18n.js';
 import {providerIcon} from './provider-icons.js';
@@ -30,7 +30,7 @@ export function teamForm(view,cx){
         .when(!pending.length,el=>el.child(small(t('Tidak ada usulan menunggu.'))))
         .when(Boolean(worker?.autoDelegate&&pending.length),el=>el.child(button('delegate-run-pending',t('Proses usulan menunggu'),(_e,cx)=>view.action(cx,'delegate-pending',{coordinator:worker.id},true)))))
       .when(Boolean(view.error),el=>el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-      .child(h_flex().justify_end().gap(8).child(button('delegate-close',t('TUTUP'),()=>{if(!view.busy)closeOverlay(props().overlay);}))
+      .child(h_flex().justify_end().gap(8)
         .when(!!view.delegateEnabled&&pending.length>0,el=>el.child(button('delegate-save-pending',t('Simpan & proses usulan menunggu'),(_e,cx)=>{if(worker)view.action(cx,'delegate-policy',{coordinator:worker.id,enabled:true,processPending:true},true);})))
         .child(button('delegate-save',t(view.busy?'MEMPROSES…':'SIMPAN'),(_e,cx)=>{if(worker)view.action(cx,'delegate-policy',{coordinator:worker.id,enabled:!!view.delegateEnabled},true);},true)));
   }
@@ -50,7 +50,7 @@ export function teamForm(view,cx){
           .child(small(date(item.created,true))).child(div().text_size(11).child(item.text))))))
     .when(Boolean(view.error),el=>el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
     .child(h_flex().justify_end().gap(7)
-      .child(button('team-cancel',t('TUTUP'),()=>{if(!view.busy)closeOverlay(props().overlay);}))
+
       .child(button('team-submit',t(view.busy?'MEMPROSES…':assign?'SIMPAN':'Antrekan pesan'),(_e,cx)=>{
         if(view.busy||!worker||!assign&&!view.teamRecipient)return;
         view.action(cx,assign?'coordinator-assign':'message',assign?{worker:worker.id,coordinator:view.teamRecipient}:{from:worker.id,to:view.teamRecipient,text:view.teamMessage.value()},true);

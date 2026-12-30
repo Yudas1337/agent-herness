@@ -30,7 +30,7 @@ export function sessionForm(view, cx) {
       .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
       .child(h_flex().gap(7).justify_end()
         .child(button('delete-review-refresh', '↻ ' + t('Baca ulang'), (_e, cx) => { if(view.busy) return; view.deleteInfo = null; view.error = ''; cx.spawn(async cx => { try { view.deleteInfo = await view.call('archive-delete-info', {worker:p.worker}); } catch(error) { view.error = error.message; } cx.notify(); }); cx.notify(); }))
-        .child(button('delete-cancel', t('BATAL'), () => { if(!view.busy) closeOverlay(p.overlay); }))
+
         .child(button('delete-confirm', view.busy ? t('MEMPROSES…') : t('Hapus permanen'), (_e, cx) => {
           if(info && worker && view.name.value() === worker.name && !view.busy) view.action(cx, 'archive-delete', { worker: worker.id, ...choices, discardChanges: Boolean(view.discardChanges), expected: info.version, confirmName: view.name.value() }, true);
         }, true).when(!info || view.name.value?.() !== worker?.name || view.busy, el => el.opacity(0.5))));
@@ -44,7 +44,7 @@ export function sessionForm(view, cx) {
       .child(small(t('Untuk menampilkan repo lagi, tambahkan folder yang sama lewat + Proyek.')))
       .child(div().flex_1())
       .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-      .child(h_flex().gap(7).justify_end().child(button('project-remove-cancel', t('BATAL'), () => { if(!view.busy) closeOverlay(p.overlay); }))
+      .child(h_flex().gap(7).justify_end()
         .child(button('project-remove-confirm', view.busy ? t('MEMPROSES…') : t('Hapus dari Explorer'), (_e, cx) => { if(project) view.action(cx, 'project-remove', { project: project.id }, true); }, true)));
   }
   if (p.mode === 'archived-workers') {
@@ -66,8 +66,7 @@ export function sessionForm(view, cx) {
         .child(h_flex().gap(6).child(button('archive-inspect-' + worker.id, t('Lihat riwayat'), () => { closeOverlay(p.overlay); selectWorker(worker); }))
           .child(button('archive-context-' + worker.id, t('Salin handoff'), (_e, cx) => view.copyContext(cx, worker.id)))
           .child(button('archive-delete-' + worker.id, t('Hapus permanen'), () => { closeOverlay(p.overlay); openForm('archive-delete', { worker: worker.id }); }).text_color(C.red)))))
-      .when(!rows.length, el => el.child(blank(t('Belum ada sesi diarsipkan')))))
-    .child(button('archived-close', t('TUTUP'), () => closeOverlay(p.overlay)));
+      .when(!rows.length, el => el.child(blank(t('Belum ada sesi diarsipkan')))));
   }
   const active = snapshot.tasks.filter(task => task.worker === worker?.id && ['queued', 'sending', 'assigned', 'awaiting_submit', 'running'].includes(task.status));
   return frame.child(div().text_size(20).font_semibold().child(t('TUTUP & ARSIPKAN SESI')))
@@ -82,6 +81,6 @@ export function sessionForm(view, cx) {
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
     .child(h_flex().gap(6).justify_end()
       .child(button('session-stop', 'Stop', (_e, cx) => { if (!view.busy && worker) view.action(cx, 'stop', { worker: worker.id }); }))
-      .child(button('session-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+
       .child(button('session-close-archive', view.busy ? t('MEMPROSES…') : t(view.stopAgentOnArchive ? 'Hentikan & arsipkan' : 'Tutup & arsipkan'), (_e, cx) => { if (worker && !view.busy && !active.length) view.action(cx, 'worker-archive', { worker: worker.id, stopAgent: Boolean(view.stopAgentOnArchive) }, true); }, true).when(Boolean(active.length) || view.busy, el => el.opacity(0.5))));
 }

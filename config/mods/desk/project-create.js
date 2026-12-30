@@ -68,6 +68,6 @@ export function newProjectForm(view, cx) {
     .child(h_flex().gap(7)
       .child(button('project-open-existing', t('Buka proyek yang ada'), (_e, cx) => { if (!view.busy) { closeOverlay(p.overlay); view.addExistingProject(cx); } }))
       .child(div().flex_1())
-      .child(button('new-project-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+
       .child(button('new-project-submit', t(view.busy ? 'MEMPROSES…' : view.projectMode === 'clone' ? 'Clone & tambahkan' : 'Buat proyek'), (_e, cx) => createNewProject(view, cx), true).when(view.busy, el => el.opacity(0.5))));
 }

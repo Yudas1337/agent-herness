@@ -41,8 +41,7 @@ export function profileForm(view,cx){
   const frame=v_flex().size_full().p(20).gap(11).bg(C.bg).text_color(C.text).track_focus(view.handle)
     .on_key_down((event,cx)=>{if(event.key==='escape'&&!view.busy){closeOverlay(p.overlay);cx.stop_propagation();}});
   const end=body=>body.when(Boolean(view.error),el=>el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-    .when(Boolean(view.profileMessage),el=>el.child(div().text_size(11).text_color(C.green).child(view.profileMessage)))
-    .child(h_flex().justify_end().child(button('profiles-close',t('TUTUP'),()=>{if(!view.busy)closeOverlay(p.overlay);}))) ;
+    .when(Boolean(view.profileMessage),el=>el.child(div().text_size(11).text_color(C.green).child(view.profileMessage)));
   if(p.mode==='profile-restore'){
     const linked=snapshot.projects.find(row=>row.id===worker?.project);
     return end(frame.child(div().text_size(20).font_semibold().child(t('PULIHKAN SESI')))

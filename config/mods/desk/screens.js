@@ -2,7 +2,7 @@ import { t } from './i18n.js';
 import { div } from 'gpui-kit';
 import { v_flex, h_flex, Input, Textarea } from 'gpui-base';
 import { agents, props, shared, setShared, closeOverlay } from 'herdr';
-import { C, data, small, tag, button, blank, section, date, STAGES, PHASE, TASK_STATUS, openForm, openScreen, closeScreen, selectWorker, stageOf } from './ui.js';
+import { C, data, small, tag, button, blank, section, date, STAGES, PHASE, TASK_STATUS, openForm, openScreen, closeScreen, selectWorker, stageOf, closeButton } from './ui.js';
 import { connectionForm } from './connections.js';
 import { chart, metric } from './charts.js';
 
@@ -11,7 +11,7 @@ export function screenFrame(view, title, subtitle, controls, body) {
     .on_key_down((event, cx) => { if (event.key === 'escape') { if (!view.busy) closeScreen(); cx.stop_propagation(); } })
     .child(h_flex().h(80).px(18).gap(10).items_center().border_b_1().border_color(C.line)
       .child(v_flex().flex_1().min_w(0).gap(8).child(div().text_size(23).font_semibold().child(t(title))).child(small(t(subtitle))))
-      .children(controls || []).child(button('screen-close', 'ESC ×', () => { if (!view.busy) closeScreen(); })))
+      .children(controls || []).child(closeButton(view,closeScreen).id('screen-close')))
     .when(Boolean(view.pageError), el => el.child(div().p(12).text_color(C.orange).text_size(11).child(t(view.pageError))))
     .child(body);
 }
@@ -129,7 +129,7 @@ export function extraForm(view, cx) {
     .child(div().text_size(12).child(task?.title || t('Tugas tidak ditemukan')))
     .child(small(t('Tahap tracker terpisah dari status eksekusi agent.')))
     .children(STAGES.map(stage => button('move-choice-' + stage.id, t(stage.name), (_e, cx) => view.action(cx, 'task-move', { task: p.task, stage: stage.id }, true), stageOf(task || {}) === stage.id)))
-    .child(div().flex_1()).child(button('move-cancel', t('TUTUP'), () => { if (!view.busy) closeOverlay(p.overlay); }));
+    .child(div().flex_1());
   const queue = p.mode === 'queue-task';
   const project = queue ? task?.project || snapshot.workers.find(w => w.id === task?.worker)?.project : view.project;
   const workers = snapshot.workers.filter(w => !w.archived && w.project === project && w.role !== 'coordinator');
@@ -143,6 +143,6 @@ export function extraForm(view, cx) {
     .when(!queue, el => el.child(field(t('PRIORITAS'))).child(h_flex().gap(5).children(['normal', 'today', 'urgent'].map(value => button('priority-' + value, value.toUpperCase(), (_e, cx) => { view.priority = value; cx.notify(); }, view.priority === value)))).child(field(t('JENIS'))).child(h_flex().gap(5).children(Object.entries(PHASE).map(([key, name]) => button('category-' + key, t(name), (_e, cx) => { view.category = key; cx.notify(); }, view.category === key)))))
     .child(div().flex_1())
     .when(Boolean(view.error), el => el.child(div().text_size(10).text_color(C.orange).child(t(view.error))))
-    .child(h_flex().justify_end().gap(6).child(button('task-form-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+    .child(h_flex().justify_end().gap(6)
       .child(button('task-form-save', view.busy ? t('MEMPROSES…') : queue ? t('MASUKKAN ANTREAN') : t('SIMPAN DI BACKLOG'), (_e, cx) => view.action(cx, queue ? 'task-queue' : 'task-create', queue ? { task: p.task, worker: view.assignedWorker || task?.worker } : { project: view.project, title: view.name.value(), description: view.task.value(), worker: view.assignedWorker || undefined, priority: view.priority, category: view.category }, true), true)));
 }

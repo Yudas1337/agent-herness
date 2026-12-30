@@ -89,7 +89,7 @@ export function browserForm(view, cx) {
     .child(small('http://localhost:5173 · http://127.0.0.1:3000'))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
     .child(div().flex_1())
-    .child(h_flex().gap(8).justify_end().child(button('browser-cancel', t('TUTUP'), () => closeOverlay(p.overlay)))
+    .child(h_flex().gap(8).justify_end()
       .child(button('browser-open', t('Buka preview'), (_e, cx) => {
         try {
           if (!snapshot.projects.some(project => project.id === view.project)) throw Error('Add a project first');

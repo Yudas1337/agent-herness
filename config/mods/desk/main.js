@@ -17,7 +17,7 @@ import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
 import { agents, terminals, spaces, focused, theme, run, shared, setShared, setAgentOrder, exec, checking, appHome, props, openOverlay, closeOverlay, pickFolder, notify, window, setWindowTitle, nextCommand, writeTextFile, readTextFile } from 'herdr';
-import { C, STATUS, TASK_STATUS, PHASE, navItems, data, small, tag, button, openForm, openScreen, selectWorker } from './ui.js';
+import { C, STATUS, TASK_STATUS, PHASE, navItems, data, small, tag, button, openForm, openScreen, selectWorker, overlayFrame } from './ui.js';
 import { inboxScreen, remoteScreen, kanbanScreen, summaryScreen, extraForm } from './screens.js';
 import { themesScreen, currentAppearance, switchAppearance } from './themes.js';
 import { workerPanel } from './tracker.js';
@@ -94,6 +94,7 @@ export default class Desk extends View {
     this.archiveFrom = InputState.new({placeholder:'YYYY-MM-DD'}); this.archiveTo = InputState.new({placeholder:'YYYY-MM-DD'});
     for (const input of [this.archiveFrom,this.archiveTo]) input.on('change', (_e,cx)=>cx.notify());
     this.handle = cx.focus_handle();
+    if(props()?.mode)this.handle.focus();
     if(props()?.mode === 'toolbar-menu' && props()?.menu === 'appearance' && !checking()) cx.spawn(async cx => { try { const raw = await readTextFile(appHome() + '/data/provider-colors.json'); setShared('desk.codexColors', raw ? JSON.parse(raw).codex || 'terminal' : 'terminal'); } catch {} cx.notify(); });
     if(props()?.mode === 'visual' && !checking()) initVisual(this, cx);
     jiraActions.initJira(this, cx);
@@ -367,12 +368,12 @@ export default class Desk extends View {
       .child(div().text_size(13).child(t('5. Klik worker untuk melihat pekerjaan dan menjawab izin provider.')))
       .child(div().pt(15).text_color(C.muted).text_size(11).child(t('Worker memakai worktree dari commit HEAD. Perubahan lokal yang belum dikomit tidak ikut disalin. Files dan Changes membuka file serta diff di worktree yang dipilih.')))
       .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex/Antigravity/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
-      .child(div().flex_1()).child(btn('close-help', t('Mengerti'), () => { if (!this.busy) closeOverlay(props().overlay); }, true));
+      .child(div().flex_1());
     const taskMode = mode === 'task';
     const selectedProject = selectedAgentProject(this, data);
     return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan agent')))
       .child(div().text_size(11).text_color(C.muted).child(taskMode ? t('Tugas dicatat di board dan dikirim ke sesi worker.') : t('Pilih grup dan proyek, lalu atur provider dan peran agent.')))
-      .child(v_flex().flex_1().min_h(0).id('agent-form-scroll').overflow_y_scrollbar().gap(9)
+      .child(v_flex().flex_1().min_h(0).id('agent-form-scroll').overflow_y_scrollbar().pr(14).pb(4).gap(9)
         .when(!taskMode, el => el.child(agentProjectPicker(this, data)))
         .when(!taskMode && Boolean(selectedProject), el => el
           .child(caption('PROVIDER'))
@@ -388,7 +389,7 @@ export default class Desk extends View {
         .when(!taskMode && !selectedProject && !this.agentChoosingGroup && Boolean(this.agentGroup), el => el.child(small(t('Pilih proyek untuk melanjutkan.'))))
         .when(taskMode, el => el.child(caption(t('TUGAS'))).child(Textarea.new(this.task).h(210).p(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12))))
       .when(Boolean(this.error), el => el.child(div().text_color(C.orange).text_size(11).child(t(this.error))))
-      .child(h_flex().gap(8).justify_end().child(btn('dialog-cancel', t('Batal'), () => closeOverlay(props().overlay)))
+      .child(h_flex().gap(8).justify_end()
         .child(btn('dialog-submit', this.busy ? t('Memproses…') : taskMode ? t('Kirim tugas') : t('Mulai sesi'), (_e, cx) => {
           if (this.busy) return;
           if (taskMode) this.action(cx, 'dispatch', { worker: props().worker, task: this.task.value() }, true);
@@ -403,7 +404,7 @@ export default class Desk extends View {
     if (props()?.screen === 'themes') return themesScreen(this, cx);
     if (props()?.screen === 'changes') return sourceControlScreen(this, cx);
     if (props()?.screen === 'jira') return jiraScreen(this, cx);
-    if (props()?.mode) return this.dialog(cx);
+    if (props()?.mode) return overlayFrame(this,this.dialog(cx));
     const part = props()?.part;
     if (part === 'top') return this.top();
     if (part === 'side') return this.side();

@@ -35,15 +35,14 @@ function sendKey(view,cx,key){
 }
 export function responseForm(view,cx,snapshot,workers){
   const items=responseItems(snapshot,workers);
-  return v_flex().size_full().p(18).gap(12).bg(C.bg).text_color(C.text)
-    .child(h_flex().justify_between().gap(8).child(div().text_size(20).font_bold().child(t('PUSAT RESPONS'))).child(button('responses-refresh',t('Refresh'),(_e,cx)=>{view.refresh(cx);if(view.responseSelected)loadResponse(view,cx,view.responseSelected);})))
+  return v_flex().size_full().p(18).gap(12).bg(C.bg).text_color(C.text).track_focus(view.handle)
+    .child(h_flex().justify_between().gap(8).pr(34).child(div().text_size(20).font_bold().child(t('PUSAT RESPONS'))).child(button('responses-refresh',t('Refresh'),(_e,cx)=>{view.refresh(cx);if(view.responseSelected)loadResponse(view,cx,view.responseSelected);})))
     .child(small(t('Jawab keputusan dan dialog agent tanpa berpindah dari sesi lead.')))
     .child(v_flex().flex_1().min_h(0).id('responses-scroll').overflow_y_scrollbar().gap(12)
       .when(!items.decisions.length&&!items.workers.length,el=>el.child(small(t('Tidak ada respons yang menunggu.'))))
       .children(items.decisions.map(q=>decisionCard(view,q,cx)))
       .children(items.workers.map(worker=>responseWorker(view,cx,worker)))
-      .when(Boolean(view.responseError),el=>el.child(div().whitespace_normal().text_size(11).text_color(C.orange).child(t(view.responseError)))))
-    .child(button('responses-close',t('TUTUP'),()=>closeOverlay(props().overlay)));
+      .when(Boolean(view.responseError),el=>el.child(div().whitespace_normal().text_size(11).text_color(C.orange).child(t(view.responseError)))));
 }
 function responseWorker(view,cx,worker){
   const detail=view.responseData;

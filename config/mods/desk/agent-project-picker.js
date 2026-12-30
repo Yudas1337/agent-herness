@@ -24,7 +24,7 @@ export function agentProjectPicker(view, snapshot) {
     .child(small(t('GRUP')))
     .when(choosing, el => el
       .child(input(view.agentGroupSearch))
-      .child(v_flex().id('agent-group-results').h(Math.max(38, Math.min(groups.length, 3) * 35)).overflow_y_scrollbar().gap(2)
+      .child(v_flex().id('agent-group-results').h(Math.max(38, Math.min(groups.length, 3) * 35)).overflow_y_scrollbar().pr(12).gap(2)
         .children(groups.map(row => h_flex().id('agent-select-group-' + row.id).h(33).px(9).gap(8).items_center().cursor_pointer().bg(C.bg).hover(style => style.bg(C.hover))
           .on_click((_event, cx) => { if (!view.busy) { chooseAgentGroup(view, row.id); cx.notify(); } })
           .child(svg('mods/desk/icons/folder.svg').size(14).text_color(C.lime))
@@ -40,7 +40,7 @@ export function agentProjectPicker(view, snapshot) {
         .child(button('agent-change-group', t('Ganti grup'), (_event, cx) => { if (!view.busy) { view.agentChoosingGroup = true; view.agentGroupSearch.set_value(''); cx.notify(); } })))
       .child(h_flex().gap(6).items_center().child(div().flex_1().child(small(t('PROYEK')))).child(small(projects.length + ' / ' + group.count)))
       .child(input(view.agentProjectSearch))
-      .child(v_flex().id('agent-project-results').h(Math.max(38, Math.min(projects.length, 3) * 47)).overflow_y_scrollbar().gap(2)
+      .child(v_flex().id('agent-project-results').h(Math.max(38, Math.min(projects.length, 3) * 47)).overflow_y_scrollbar().pr(12).gap(2)
         .children(projects.map(project => h_flex().id('agent-select-project-' + project.id).h(45).px(9).gap(8).items_center().cursor_pointer().bg(view.project === project.id ? C.selected : C.bg).hover(style => style.bg(C.hover))
           .on_click((_event, cx) => { if (!view.busy) { view.project = project.id; view.error = ''; cx.notify(); } })
           .child(svg('mods/desk/icons/branch.svg').size(14).text_color(view.project === project.id ? C.lime : C.muted))

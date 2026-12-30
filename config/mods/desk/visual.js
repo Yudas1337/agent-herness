@@ -58,5 +58,5 @@ export function visualForm(view, cx) {
     .child(h_flex().gap(8).child(button('window-blur', prefs.blur ? t('Blur: Aktif') : t('Blur: Mati'), (_e, cx) => saveVisual(view, cx, { blur: !prefs.blur }), prefs.blur)))
     .child(small(t('Warna teks tetap mengikuti tema. Solid menonaktifkan transparansi.')))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
-    .child(div().flex_1()).child(button('visual-close', t('TUTUP'), () => { if(!view.busy) closeOverlay(props().overlay); }));
+    .child(div().flex_1());
 }

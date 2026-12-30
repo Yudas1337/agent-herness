@@ -1,7 +1,7 @@
 import { div } from 'gpui-kit';
 import { v_flex, h_flex } from 'gpui-base';
 import { openOverlay, closeOverlay, theme, props, shared, setShared, run } from 'herdr';
-import { locale } from './i18n.js';
+import { locale, t } from './i18n.js';
 import { formatDate } from './i18n-core.js';
 import { revealWorker } from './explorer-selection.js';
 const tokens = { bg: 'chrome', panel: 'surface', card: 'raised', line: 'border', text: 'foreground', muted: 'muted', dim: 'dim', lime: 'accent', purple: 'ansi5', cyan: 'ansi6', pink: 'ansi13', orange: 'ansi3', green: 'ansi2', red: 'ansi1', onAccent: 'solid_foreground', selected: 'selected', hover: 'hover' };
@@ -25,6 +25,21 @@ export function openScreen(screen, extra = {}) {
   setShared('desk.screenOverlay', id); return id;
 }
 export function closeScreen() { closeOverlay(props().overlay); setShared('desk.screenOverlay', null); setShared('desk.activeNav', ''); }
+export function dismissOverlay(view) {
+  if(view.busy||view.responseBusy||view.appearanceBusy)return;
+  if(props()?.screen)closeScreen();else closeOverlay(props().overlay);
+}
+export function closeButton(view, action=()=>dismissOverlay(view)) {
+  return h_flex().id('overlay-close').size(28).flex_none().items_center().justify_center().rounded(4)
+    .text_size(21).text_color(C.muted).cursor_pointer().tooltip(t('TUTUP')+' (Esc)').hover(style=>style.bg(C.hover).text_color(C.text))
+    .when(Boolean(view.busy||view.responseBusy||view.appearanceBusy),el=>el.opacity(0.4))
+    .on_click((_event,cx)=>{cx.stop_propagation();if(!view.busy&&!view.responseBusy&&!view.appearanceBusy)action();}).child('×');
+}
+export function overlayFrame(view, content) {
+  return div().size_full().relative().bg(C.bg).text_color(C.text)
+    .on_key_down((event,cx)=>{if(event.key==='escape'){dismissOverlay(view);cx.stop_propagation();}})
+    .child(content).child(closeButton(view).absolute().top(10).right(10));
+}
 export function openForm(mode, extra = {}) { return openOverlay({ mod: 'desk', kind: 'dialog', width: 620, height: 620, props: { mode, ...extra } }); }
 export function selectWorker(worker) {
   if (!worker) return;

@@ -67,8 +67,7 @@ export function groupForm(view, cx) {
     .when(Boolean(view.error), el => el.child(small(t(view.error))))
     .child(h_flex().gap(6).justify_end()
       .child(button('project-remove', t('Hapus repo dari Explorer'), () => { if (!view.busy) { closeOverlay(p.overlay); openForm('project-remove', { project: p.project }); } }))
-      .child(button('project-group-create', t('+ Grup baru'), () => { closeOverlay(p.overlay); openForm('group', { project: p.project }); }))
-      .child(button('project-group-close', t('TUTUP'), () => { if (!view.busy) closeOverlay(p.overlay); })));
+      .child(button('project-group-create', t('+ Grup baru'), () => { closeOverlay(p.overlay); openForm('group', { project: p.project }); })));
   if (!view.groupProjects) view.groupProjects = new Set(snapshot.projects.filter(project => group ? project.group === group.id : project.id === p.project).map(project => project.id));
   const tree = groupTree(snapshot, group?.id, view.groupProjects, view.name.value?.().trim() || group?.name || t('GRUP BARU'));
   const collapsed = view.groupTreeCollapsed || {};
@@ -103,6 +102,6 @@ export function groupForm(view, cx) {
     .child(h_flex().gap(6)
       .when(Boolean(group), el => el.child(button('group-remove', t('Hapus grup'), (_e, cx) => view.action(cx, 'group-remove', { id: group.id }, true)).text_color(C.red)))
       .child(div().flex_1())
-      .child(button('group-cancel', t('BATAL'), () => { if (!view.busy) closeOverlay(p.overlay); }))
+
       .child(button('group-save', t(view.busy ? 'MENYIMPAN…' : 'SIMPAN GRUP'), (_e, cx) => view.action(cx, 'group-save', { id: group?.id, name: view.name.value(), projects: [...view.groupProjects] }, true), true)));
 }
