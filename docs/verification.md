@@ -129,3 +129,9 @@ Group editor ordering correction: existing groups now retain the exact snapshot 
 - Auto-delegate tests cover opt-in sender identity, same-group scope, manual questions, explicit processing of older pending proposals, and no replay. Verification did not enable the setting or approve real user proposals.
 - Custom question answers preserve multiline text and history without allowing arbitrary task approvals. Native preview exposed a render-time TextareaState lifecycle error; state creation moved to initialization/data events and the view host gained a render-phase guard. Narrow native preview now shows wrapped choices and the custom answer field.
 - Native mod checking passed and demo screenshots were inspected. The existing modified layout file was preserved outside the feature commit. No changes were pushed.
+
+## Board Cost / Quota connection and compact layout - 2026-12-31
+
+- Full Windows suite 173/173 passed; the focused data/view run passed 27/27 after the final layout adjustment. Tests cover selected-session precedence, newest-session fallback, real zero limits, expiry, malformed readings, context versus quota separation, and tracked Claude cost after baseline subtraction. EN/ID rendering checks cover both highlighted values and honest missing cost.
+- The native mod checker passed. Isolated screenshots confirm all four board metric cards use the same compact height, with USD/quota values above provider/window and reset information. No real account calls or model input were sent. A read-only check confirmed quota metadata exists for current local sessions.
+- The prior board card was a literal placeholder. The new card reads existing provider metadata and usage records, identifies a single quota source, and never averages account limits or invents dollar spend. The user modified layout file remains unstaged; no push was performed.

@@ -10,6 +10,7 @@ import { workerBranches } from './worker-tree.js';
 import { workerBranch } from './worker-card.js';
 import { initTeam, teamForm } from './team-ui.js';
 import {coordinatorsForProject} from './team-options.js';
+import {boardResourcesCard} from './board-resources-card.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea, ScrollHandle } from 'gpui-base';
@@ -294,7 +295,7 @@ export default class Desk extends View {
       .child(btn('desk-changes', 'Changes', () => openScreen('changes')));
   }
   metric(title, value, detail, color) {
-    return v_flex().flex_1().min_w(0).p(13).gap(8).bg(C.card).border_1().border_color(C.line).border_b(3).border_color(color)
+    return v_flex().flex_1().min_w(0).h(116).min_h(116).p(13).gap(8).bg(C.card).border_1().border_color(C.line).border_b(3).border_color(color)
       .child(label(title)).child(div().text_size(26).font_bold().text_color(color).child(String(value))).child(div().text_size(10).text_color(C.muted).child(t(detail)));
   }
   decision(q,cx) { return decisionCard(this,q,cx); }
@@ -313,8 +314,8 @@ export default class Desk extends View {
           .child(div().text_size(12).text_color(C.lime).child(t(`${pending.length} keputusan · ${blocked.length} agent menunggu`)))
           .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code, Codex, Antigravity CLI, dan Gemini CLI.')))
           .child(btn('desk-coordinate', t('+ Koordinator'), () => open('worker', { role: 'coordinator' }), true)))
-        .child(h_flex().gap(10).child(this.metric(t('WORKER AKTIF'), running.length, `${workers.length} worker terdaftar`, C.lime)).child(this.metric(t('TUGAS SELESAI'), data.tasks.filter(t => t.status === 'completed').length, `${data.tasks.length} tugas tercatat`, C.cyan)))
-        .child(h_flex().gap(10).child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange)).child(this.metric(t('BIAYA / KUOTA'), '—', t('Belum tersedia dari provider'), C.purple)))
+        .child(h_flex().h(116).min_h(116).flex_none().gap(10).items_stretch().child(this.metric(t('WORKER AKTIF'), running.length, `${workers.length} worker terdaftar`, C.lime)).child(this.metric(t('TUGAS SELESAI'), data.tasks.filter(t => t.status === 'completed').length, `${data.tasks.length} tugas tercatat`, C.cyan)))
+        .child(h_flex().h(116).min_h(116).flex_none().gap(10).items_stretch().child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange)).child(boardResourcesCard(data)))
         .child(h_flex().gap(6).child(btn('desk-section-all', t('Semua'), () => setShared('desk.section', 'all'), section === 'all')).child(btn('desk-section-inbox', `Inbox ${pending.length}`, () => setShared('desk.section', 'inbox'), section === 'inbox')).child(btn('desk-section-tasks', t('Tugas'), () => setShared('desk.section', 'tasks'), section === 'tasks')))
         .when(section !== 'tasks', el => el.child(v_flex().gap(9).child(label(t('01 / PERLU JAWAB')))
           .children(blocked.map(w => v_flex().p(12).gap(8).bg(C.panel).border_l(3).border_color(C.orange).child(div().text_size(12).child(t('{0} membutuhkan jawaban').replace('{0}', () => w.name))).child(div().text_size(10).text_color(C.muted).child(t('Buka terminal untuk membaca pertanyaan atau izin provider.'))).child(btn('open-blocked-' + w.id, t('Buka agent →'), () => showWorker(w)))))

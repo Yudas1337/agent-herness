@@ -144,6 +144,10 @@ Context percentages follow each CLI's convention. Codex discounts its 12,000-tok
 
 ![Provider model, context and weekly limit using demo metadata](docs/screenshots/provider-status.png)
 
+The board's **Cost / Quota** card highlights observed Claude API-equivalent cost and remaining quota side by side, at the same height as the other three metric cards. Cost covers tracked Claude sessions after subtracting their initial observation baselines; it is not a subscription bill. Unknown dollar cost displays `$—`. Quota follows the selected session, or the newest valid session when the selected one has no reported limit. Its tightest valid window is shown without adding or averaging quotas across sessions. Provider/window and reset time appear below; click the card to open the source session's details. Expired limits wait for an update rather than resetting themselves to 100%.
+
+![Compact Cost / Quota card with demo metadata](docs/screenshots/board-resources.png)
+
 ## Auto-delegate and custom decisions
 
 Click **Auto-delegate: OFF** on a coordinator card or details panel. Choose **Auto-delegate**, then **Save**. Future proposals from that coordinator can create workers and queue tasks within its sidebar group without an approval click. User questions, native provider permissions, and push/merge/deploy authorization keep their existing behavior. The coordinator receives a public notice of the mode change.

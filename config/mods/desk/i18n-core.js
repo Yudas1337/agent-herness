@@ -10,6 +10,11 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'Setara API teramati':'Observed API equivalent',
+  'Buka detail sesi sumber kuota':'Open the quota source session',
+  'Setara API Claude teramati, bukan tagihan':'Observed Claude API equivalent, not a bill',
+  'Biaya USD belum dilaporkan':'USD cost not reported',
+  'Menunggu metadata provider':'Waiting for provider metadata',
   'Tulis jawaban sendiri jika pilihan di atas belum sesuai…':'Write your own answer if none of the options fit…',
   'Atau tulis jawaban sendiri':'Or write your own answer',
   'Kirim jawaban':'Send answer',

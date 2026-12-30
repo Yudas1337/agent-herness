@@ -38,6 +38,7 @@ const {teamForm}=await import('../config/mods/desk/team-ui.js');
 const {statusColor}=await import('../config/mods/desk/worker-status.js');
 const {providerPanel,metricSummary}=await import('../config/mods/desk/provider-panel.js');
 const {decisionCard,initDecisionInputs}=await import('../config/mods/desk/decisions.js');
+const {boardResourcesCard}=await import('../config/mods/desk/board-resources-card.js');
 const { focusedWorker, revealWorker, revealIndex } = await import('../config/mods/desk/explorer-selection.js');
 const { workerTabs, pinWorkerTab, closeWorkerTab } = await import('../config/mods/desk/worker-tabs.js');
 const { element } = await import(hostURL);
@@ -48,6 +49,16 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('board Cost / Quota displays live quota source and honest cost availability in EN/ID',()=>{
+  const state={workers:[{id:'source',name:'Source session',provider:'codex'}],providerMetrics:[{id:'source',provider:'codex',observedAt:'2026-12-31T09:00:00Z',limits:[{name:'primary',windowMinutes:10080,remainingPercent:94,resetAt:'2099-01-06T09:21:00Z'}]}]};
+  for(const language of ['en','id']){
+    reset(language);context.shared['desk.selectedWorker']='source';boardResourcesCard(state);
+    assert.ok(context.text.includes('94%'));assert.ok(context.text.includes(language==='en'?'left':'tersisa'));assert.ok(context.text.includes('$—'));assert.ok(context.text.includes(language==='en'?'Codex · Weekly limit':'Codex · Limit mingguan'));
+    context.text=[];boardResourcesCard({...state,usage:[{provider:'claude',totalCostUSD:11.75,baselineCostUSD:10}]});assert.ok(context.text.includes('$1.75'));assert.ok(context.text.includes('94%'));
+    context.text=[];boardResourcesCard({});assert.ok(context.text.includes(language==='en'?'Waiting for provider metadata':'Menunggu metadata provider'));assert.ok(!context.text.includes('$0.00'));
+  }
+});
 
 test('question cards retain long options and expose custom answers only for questions in EN/ID',()=>{
   for(const language of ['en','id']){
