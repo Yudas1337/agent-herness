@@ -13,6 +13,11 @@ discovery and cross-repository execution changes are outside this request.
 - [x] Update English README/screenshots, commit and scan history; publish under
   the user's existing authorization after any necessary account login.
 
+Final publication decision: user explicitly deferred pushing this feature and
+chose to use the local version first. Local implementation and checks are
+complete; the pending login/push process was stopped. Resume publication only
+when requested.
+
 Use the existing executing-plans workflow and docs/progress.md ledger. Never
 start the production core from the restricted coding context; native checks
 must use the isolated preview app home and core session.
