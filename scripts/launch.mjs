@@ -5,6 +5,8 @@ import path from 'node:path';
 import { app, core, environment, root } from './environment.mjs';
 import { assertResetSafe, nativeStatus } from './native-status.mjs';
 import { DeskStore } from './store.mjs';
+import { formatLaunchFailure } from './launch-errors.mjs';
+async function main() {
 const env = environment();
 const run = (exe, args) => spawnSync(exe, args, { env, cwd: root, encoding: 'utf8', windowsHide: true, timeout: 30000 });
 const marker = path.join(root, 'data', 'reopen-from-windows');
@@ -60,3 +62,8 @@ if (needsReopen) {
   }
   unlinkSync(marker);
 }
+}
+main().catch(error => {
+  console.error('\nAgent Desk belum bisa dibuka.\n' + formatLaunchFailure(error));
+  process.exitCode = 1;
+});
