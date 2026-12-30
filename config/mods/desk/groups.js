@@ -1,9 +1,10 @@
-import { div } from 'gpui-kit';
+import { div, svg } from 'gpui-kit';
 import { v_flex, h_flex, Input } from 'gpui-base';
 import { shared, setShared, props, closeOverlay } from 'herdr';
 import { C, data, small, tag, button, openForm } from './ui.js';
 import { t } from './i18n.js';
 import { startGroupDrag, moveProjectDrag, trackProjectDrop, finishProjectDrag } from './project-drag.js';
+import { groupTree } from './group-tree.js';
 
 export function sidebar(snapshot, workers, renderProject, view = null) {
   const groups = snapshot.groups || [];
@@ -68,19 +69,33 @@ export function groupForm(view, cx) {
       .child(button('project-group-create', t('+ Grup baru'), () => { closeOverlay(p.overlay); openForm('group', { project: p.project }); }))
       .child(button('project-group-close', t('TUTUP'), () => { if (!view.busy) closeOverlay(p.overlay); })));
   if (!view.groupProjects) view.groupProjects = new Set(snapshot.projects.filter(project => group ? project.group === group.id : project.id === p.project).map(project => project.id));
+  const tree = groupTree(snapshot, group?.id, view.groupProjects, view.name.value?.().trim() || group?.name || t('GRUP BARU'));
+  const collapsed = view.groupTreeCollapsed || {};
   return frame
     .child(div().text_size(20).font_semibold().child(t(group ? 'KELOLA GRUP' : 'GRUP BARU')))
-    .child(small(t('Beri nama seperti Airpay, lalu pilih repo yang ingin dikelompokkan.')))
+    .child(small(t('NAMA GRUP')))
     .child(Input.new(view.name).h(36).px(10).bg(C.bg).border_1().border_color(C.line).text_size(12))
-    .child(small(t('REPO DALAM GRUP')))
-    .child(v_flex().flex_1().min_h(0).id('group-members-scroll').overflow_y_scrollbar().gap(7)
-      .children(snapshot.projects.map(project => {
-        const parent = groups.find(group => group.id === project.group);
-        const selected = view.groupProjects.has(project.id);
-        return v_flex().gap(4)
-          .child(button('group-member-' + project.id, (selected ? '☑ ' : '☐ ') + project.name, (_e, cx) => { if (selected) view.groupProjects.delete(project.id); else view.groupProjects.add(project.id); cx.notify(); }, selected))
-          .when(Boolean(parent && parent.id !== group?.id), el => el.child(small(t('Grup saat ini: ') + parent.name)));
-      }))
+    .child(small(t('Centang repo untuk memindahkannya ke grup ini.')))
+    .child(v_flex().flex_1().min_h(0).id('group-members-scroll').overflow_y_scrollbar().gap(8)
+      .children(tree.map(node => v_flex().gap(2)
+        .child(h_flex().id('group-tree-' + node.id).h(32).px(6).gap(8).items_center().cursor_pointer()
+          .bg(node.destination ? C.selected : C.bg).hover(style => style.bg(C.hover))
+          .on_click((_e, cx) => { view.groupTreeCollapsed = { ...collapsed, [node.id]: !collapsed[node.id] }; cx.notify(); })
+          .child(div().w(10).text_color(C.muted).child(collapsed[node.id] ? '▸' : '▾'))
+          .child(svg('mods/desk/icons/folder.svg').size(15).text_color(node.destination ? C.lime : C.muted))
+          .child(div().flex_1().min_w(0).truncate().text_size(12).font_semibold().child(node.ungrouped ? t('TANPA GRUP') : node.name))
+          .when(Boolean(node.destination), el => el.child(small(t('TUJUAN'))))
+          .child(tag(String(node.projects.length), C.muted)))
+        .when(!collapsed[node.id], el => el.child(v_flex().ml(11).pl(12).border_l(1).border_color(C.line).gap(2)
+          .children(node.projects.map(project => {
+            const selected = view.groupProjects.has(project.id);
+            return h_flex().id('group-member-' + project.id).h(31).px(8).gap(9).items_center().cursor_pointer().hover(style => style.bg(C.hover))
+              .on_click((_e, cx) => { if (view.busy) return; if (view.groupProjects.has(project.id)) view.groupProjects.delete(project.id); else view.groupProjects.add(project.id); cx.notify(); })
+              .child(div().w(15).text_color(selected ? C.lime : C.muted).child(selected ? '☑' : '☐'))
+              .child(svg('mods/desk/icons/branch.svg').size(13).text_color(C.muted))
+              .child(div().flex_1().min_w(0).truncate().text_size(12).child(project.name));
+          }))
+          .when(!node.projects.length, el => el.child(div().h(27).px(8).items_center().child(small(t('Tidak ada repo')))))))))
       .when(!snapshot.projects.length, el => el.child(small(t('Belum ada repo. Tambahkan lewat + Project, lalu masukkan ke grup.')))))
     .child(small(t('Menyimpan akan memindahkan repo terpilih dari grup sebelumnya. Folder, worker, dan tugas tetap sama.')))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.orange).child(t(view.error))))

@@ -1,3 +1,4 @@
+import { antigravityArguments } from './antigravity.mjs';
 import { spawn } from 'node:child_process';
 import { environment, runtimeConfig } from './environment.mjs';
 import { createGeminiBridge } from './gemini-bridge.mjs';
@@ -8,7 +9,7 @@ import { providerColorEnvironment } from '../config/mods/desk/provider-colors.js
 import path from 'node:path';
 import { root } from './environment.mjs';
 const [provider, role, workerId] = process.argv.slice(2);
-if (!['claude', 'codex', 'gemini'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
+if (!['claude', 'codex', 'gemini', 'antigravity'].includes(provider) || !['worker', 'coordinator'].includes(role) || !workerId) throw Error('Worker arguments invalid');
 const prompt = instructions(role, workerId);
 const providerLaunch = providerCommand(provider, runtimeConfig());
 const executable = providerLaunch.command;
@@ -24,6 +25,7 @@ catch (error) { if (error.code !== 'ENOENT') throw Error('Provider color setting
 const bridge = provider === 'gemini' ? await createGeminiBridge({ directory: path.join(root, 'data', 'gemini'), additionalSettingsFiles: [path.join(process.env.GEMINI_CLI_HOME || runtimeConfig().ownerProfile, '.gemini', 'settings.json'), path.join(process.cwd(), '.gemini', 'settings.json')], systemDefaultsFile: process.env.GEMINI_CLI_SYSTEM_DEFAULTS_PATH, systemSettingsFile: process.env.GEMINI_CLI_SYSTEM_SETTINGS_PATH || (process.platform === 'darwin' ? '/Library/Application Support/GeminiCli/settings.json' : path.join(process.env.ProgramData || 'C:/ProgramData', 'gemini-cli', 'settings.json')), hookPath: path.join(root, 'scripts', 'gemini-hook.mjs') }) : null;
 const args = provider === 'claude'
   ? [...providerLaunch.args, '--append-system-prompt', prompt, '--settings', settings]
+  : provider === 'antigravity' ? antigravityArguments(providerLaunch.args, prompt)
   : provider === 'gemini' ? [...providerLaunch.args, '--approval-mode', 'default', '--prompt-interactive', prompt]
   : [...providerLaunch.args, '--no-daemon', '-s', 'workspace-write', '-a', 'on-request', '-c', `developer_instructions=${JSON.stringify(prompt)}`];
 const colorEnvironment = providerColorEnvironment(provider, colorSettings);

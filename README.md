@@ -1,6 +1,6 @@
 # Agent Herness
 
-**One native workspace for directing Claude Code, Codex, and Gemini CLI.**
+**One native workspace for directing Claude Code, Codex, Antigravity CLI, and Gemini CLI.**
 
 [![Tests](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml/badge.svg)](https://github.com/Yudas1337/agent-herness/actions/workflows/ci.yml)
 ![Windows x64](https://img.shields.io/badge/platform-Windows_x64-0078D4)
@@ -55,7 +55,7 @@ The upstream packaged app supports Apple Silicon; Intel Mac builds require an up
 Setup downloads official Herdr app/core binaries, verifies their SHA-256 against official release manifests, creates local configuration, and prepares a starter control-room repository. Setup does not start a model. Binaries, local data, worktrees, and credentials are excluded from Git. Check runtime file readiness with `node scripts/install.mjs --check`.
 
 1. Open **+ → Project** and select a local Git repository with at least one commit.
-2. Open **+ → Agent** for Claude, Codex, or Gemini CLI. For a coordinator, select the Coordinator role in the same form or **Agent Desk: Add coordinator** in the command palette.
+2. Open **+ → Agent** for Claude, Codex, Antigravity CLI, or Gemini CLI. For a coordinator, select the Coordinator role in the same form or **Agent Desk: Add coordinator** in the command palette.
 3. Read and answer trust/login prompts directly in the provider terminal.
 4. Enter work in the terminal, or create a **Kanban** task, choose **Select worker & run**, and assign a worker.
 5. Select a worker to inspect its progress, Git details, and history. Review proposals in **Inbox**.
@@ -81,7 +81,7 @@ Airpay
 
 1. Click **+ Group** in Explorer, enter a name, select repositories, and **Save group**.
 2. Click the group arrow to collapse/expand it; the choice is saved between sessions.
-3. Use **⋯** on a group to rename it or change its members.
+3. Use **⋯** on a group to rename it or change its members. The editor shows collapsible folder groups and indented repository children. Selected repositories preview under the destination folder; uncheck a destination member to leave it ungrouped. Changes are applied only with **Save group**.
 4. Use **⋯** beside a repository to move it to another group or choose **Ungrouped**.
 
 You can also drag a repository name onto a group header, including a collapsed
@@ -380,8 +380,20 @@ Initially verified binaries: Herdr app **0.1.21**, core **0.1.23**. Setup on a n
 
 ### Gemini login succeeds in browser but fails in the terminal
 
-The browser confirms Google OAuth consent, not Gemini CLI service eligibility. Google ended Gemini CLI consumer access (free, AI Pro and Ultra) on **June 18, 2026**, directing personal accounts to Antigravity CLI. Gemini CLI remains available through supported paid API keys and enterprise licenses. See [Google's official transition announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) and [authentication documentation](https://geminicli.com/docs/get-started/authentication/). Agent Desk does not switch products or credentials automatically, and Antigravity CLI is not yet integrated.
+The browser confirms Google OAuth consent, not Gemini CLI service eligibility. Google ended Gemini CLI consumer access (free, AI Pro and Ultra) on **June 18, 2026**, directing personal accounts to Antigravity CLI. Gemini CLI remains available through supported paid API keys and enterprise licenses. See [Google's official transition announcement](https://developers.googleblog.com/an-important-update-transitioning-gemini-cli-to-antigravity-cli/) and [authentication documentation](https://geminicli.com/docs/get-started/authentication/). Agent Desk does not switch products or credentials automatically. Create a new Antigravity worker to use the Antigravity integration; existing Gemini sessions keep their original provider.
 
 After installing a previously missing CLI, select the failed worker and use **Retry / Start** in the Worker panel. Retry checks for an idle PowerShell/zsh/bash/sh terminal and discovers the executable again, including npm package `bin` entries. If the app predates your PATH change, reopen it after stopping your active work. Retrying cannot remove an upstream account eligibility restriction.
 
 Drag a repository name onto a group header to move it, or onto **Ungrouped** to remove membership. Drag a group name onto the upper/lower half of another group header to place it before/after that group. Group order persists across app restarts. Escape cancels a drag.
+
+## Antigravity CLI
+
+Choose **+ → Agent → Antigravity CLI**, then select Worker or Coordinator. It uses the official `agy` executable and interactive Google sign-in. Windows discovery checks the official per-user installation directory, macOS checks `~/.local/bin/agy`, and both also search PATH. A custom executable can be set under `providers.antigravity` in the ignored `config-base/runtime.json`.
+
+Install the CLI using [Google's official quickstart](https://antigravity.google/docs/getting-started/?tab=cli). Verify installation with `agy --version`, then start the Antigravity worker and complete Google sign-in/workspace trust in its terminal. If the CLI was installed after a failed start, use **Retry / Start**. This coding session did not install the real CLI or verify a live account: automatic approval review blocked the installer-script download.
+
+The launcher uses an embedded local server, an initial interactive public instruction, and the default execution mode. It preserves saved authentication, selected models and permission rules; it does not inject Gemini CLI hooks or skip permissions. Queue delivery waits for native OSC 7501 idle/done status. If status is unavailable, use the terminal directly. See the [official command reference](https://antigravity.google/docs/cli/reference/).
+
+![Folder-tree group editor with demo repositories](docs/screenshots/group-tree.png)
+
+![Agent provider selection including Antigravity CLI](docs/screenshots/antigravity-choice.png)

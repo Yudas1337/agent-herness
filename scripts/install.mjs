@@ -77,6 +77,6 @@ async function main() {
   const store = new DeskStore(path.join(root, 'data', 'desk.sqlite'));
   try { if (!store.list('projects').some(project => project.path && pathKey(project.path) === pathKey(starter))) new Desk(store, { invoke() { throw Error('Setup does not start agents'); } }).addProject({ path: starter, name: 'Ruang kendali' }); } finally { store.close(); }
   console.log('Setup complete. Open ' + launcher + ', or run npm start.');
-  console.log('Install/login to Claude Code, Codex or Gemini CLI separately, then create a worker in the dashboard.');
+  console.log('Install/login to Claude Code, Codex, Antigravity CLI or Gemini CLI separately, then create a worker in the dashboard.');
 }
 if (process.argv[1] && path.resolve(process.argv[1]) === fileURLToPath(import.meta.url)) main().catch(error => { console.error(error.message); process.exitCode = 1; });

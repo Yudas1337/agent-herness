@@ -1,3 +1,4 @@
+import { PROVIDERS, providerName } from './provider-catalog.js';
 import { t, locale, setLocale } from './i18n.js';
 import { View, div } from 'gpui-kit';
 import { v_flex, h_flex, InputState, Input, TextareaState, Textarea } from 'gpui-base';
@@ -77,7 +78,7 @@ export default class Desk extends View {
     jiraActions.initJira(this, cx);
     if (props()?.screen) { this.handle.focus(); if (!checking()) { this.refresh(cx); if (props().screen === 'summary') this.loadSummary(cx); if (props().screen === 'changes') this.loadGit(cx); } }
     if (props()?.part === 'top' && !checking()) {
-      setWindowTitle('Agent Desk · Claude + Codex + Gemini');
+      setWindowTitle('Agent Desk · Claude + Codex + Antigravity + Gemini');
       if (!shared('frame.welcomed')) setShared('frame.welcomed', 'skipped');
       closeOverlay('frame-welcome');
       cx.spawn(async cx => {
@@ -182,7 +183,7 @@ export default class Desk extends View {
   copyContext(cx, worker) {
     if (checking()) return;
     cx.spawn(async cx => {
-      try { const result = await this.call('worker-context', { worker }); cx.write_to_clipboard(result.text); notify({ title: t('Handoff disalin'), body: t('Tempel ringkasan publik ke sesi Claude, Codex, atau Gemini tujuan.'), level: 'info' }); }
+      try { const result = await this.call('worker-context', { worker }); cx.write_to_clipboard(result.text); notify({ title: t('Handoff disalin'), body: t('Tempel ringkasan publik ke sesi Claude, Codex, Antigravity, atau Gemini tujuan.'), level: 'info' }); }
       catch (e) { notify({ title: 'Agent Desk', body: t(e.message), level: 'error' }); }
     });
   }
@@ -252,7 +253,7 @@ export default class Desk extends View {
             return v_flex().id('worker-' + w.id).p(10).gap(6).rounded(0).bg(w.selected ? C.selected : C.panel).border_l(2).border_color(w.selected ? C.lime : C.line).cursor_pointer().hover(s => s.bg(C.hover)).on_click(() => showWorker(w))
               .child(h_flex().gap(6).items_center().child(providerIcon(w.provider)).child(div().flex_1().font_semibold().text_size(12).truncate().child(w.name)).child(div().text_color(colorFor(w.status)).text_size(9).child('●')))
               .child(button('session-menu-' + w.id, t('Tutup & arsipkan'), (event, cx) => { cx.stop_propagation(); openForm('session-archive', { worker: w.id }); }))
-              .child(h_flex().pl(15).gap(6).items_center().child(providerIcon(w.provider).size(14)).child(div().text_size(10).text_color(C.muted).child(t(`${w.provider === 'claude' ? 'Claude Code' : w.provider === 'gemini' ? 'Gemini CLI' : 'Codex'}${w.role === 'coordinator' ? t(' · koordinator') : ''}`))))
+              .child(h_flex().pl(15).gap(6).items_center().child(providerIcon(w.provider).size(14)).child(div().text_size(10).text_color(C.muted).child(t(`${providerName(w.provider)}${w.role === 'coordinator' ? t(' · koordinator') : ''}`))))
               .child(h_flex().gap(4).child(badge(t(PHASE[w.phase || 'build']), C.purple)).child(badge(t(statusNames[w.status]), colorFor(w.status))))
               .child(div().text_size(10).text_color(C.muted).truncate().child(w.next || task?.title || w.error || (w.status === 'offline' ? t('Buka sesi untuk melihat login / error') : t('Menunggu tugas'))));
           })), this);
@@ -292,7 +293,7 @@ export default class Desk extends View {
         .child(v_flex().p(16).gap(9).bg(C.panel).border_1().border_color(C.line).border_b(3).border_color(C.lime)
           .child(div().font_semibold().text_size(21).child(pending.length + blocked.length ? t('Ada yang perlu kamu jawab') : running.length ? t('Worker sedang bekerja') : t('Ruang kendali siap')))
           .child(div().text_size(12).text_color(C.lime).child(t(`${pending.length} keputusan · ${blocked.length} agent menunggu`)))
-          .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code, Codex, dan Gemini CLI.')))
+          .child(div().text_size(11).text_color(C.muted).child(t('Satu tempat untuk mengarahkan Claude Code, Codex, Antigravity CLI, dan Gemini CLI.')))
           .child(btn('desk-coordinate', t('+ Koordinator'), () => open('worker', { role: 'coordinator' }), true)))
         .child(h_flex().gap(10).child(this.metric(t('WORKER AKTIF'), running.length, `${workers.length} worker terdaftar`, C.lime)).child(this.metric(t('TUGAS SELESAI'), data.tasks.filter(t => t.status === 'completed').length, `${data.tasks.length} tugas tercatat`, C.cyan)))
         .child(h_flex().gap(10).child(this.metric(t('PERLU JAWAB'), pending.length + blocked.length, t('Keputusan & izin agent'), C.orange)).child(this.metric(t('BIAYA / KUOTA'), '—', t('Belum tersedia dari provider'), C.purple)))
@@ -333,12 +334,12 @@ export default class Desk extends View {
     if (mode === 'help') return frame.child(div().font_bold().text_size(20).child(t('Mulai dari sini')))
       .child(div().text_color(C.lime).text_size(12).child(t('Satu koordinator. Banyak worker. Kamu pegang keputusan.')))
       .child(div().pt(16).text_size(13).child(t('1. Tambahkan folder proyek Git lewat + Proyek.')))
-      .child(div().text_size(13).child(t('2. Buat Koordinator, pilih Claude Code, Codex, atau Gemini CLI.')))
+      .child(div().text_size(13).child(t('2. Buat Koordinator, pilih Claude Code, Codex, Antigravity CLI, atau Gemini CLI.')))
       .child(div().text_size(13).child(t('3. Ketik tugas di terminal, misalnya: “Siapkan worker backend Claude dan frontend Codex untuk proyek ini.”')))
       .child(div().text_size(13).child(t('4. Baca usulan di Inbox, lalu setujui untuk menjalankannya.')))
       .child(div().text_size(13).child(t('5. Klik worker untuk melihat pekerjaan dan menjawab izin provider.')))
       .child(div().pt(15).text_color(C.muted).text_size(11).child(t('Worker memakai worktree dari commit HEAD. Perubahan lokal yang belum dikomit tidak ikut disalin. Files dan Changes membuka file serta diff di worktree yang dipilih.')))
-      .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
+      .child(div().text_color(C.muted).text_size(11).child(t('Login dan izin tetap dikelola Claude/Codex/Antigravity/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.')))
       .child(div().flex_1()).child(btn('close-help', t('Mengerti'), () => { if (!this.busy) closeOverlay(props().overlay); }, true));
     const taskMode = mode === 'task';
     return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan agent')))
@@ -348,7 +349,8 @@ export default class Desk extends View {
         .child(h_flex().gap(5).flex_wrap().children(data.projects.map(p => btn('project-' + p.id, p.name, (_e, cx) => { this.project = p.id; cx.notify(); }, this.project === p.id))))
         .when(!data.projects.length, el => el.child(btn('dialog-add-project', t('+ Tambahkan proyek dulu'), (_e, cx) => this.addProject(cx))))
         .child(caption('PROVIDER'))
-        .child(h_flex().gap(8).child(btn('provider-claude', 'Claude Code', (_e, cx) => { this.provider = 'claude'; cx.notify(); }, this.provider === 'claude')).child(btn('provider-codex', 'Codex', (_e, cx) => { this.provider = 'codex'; cx.notify(); }, this.provider === 'codex')).child(btn('provider-gemini', 'Gemini CLI', (_e, cx) => { this.provider = 'gemini'; cx.notify(); }, this.provider === 'gemini')))
+        .child(h_flex().gap(8).flex_wrap().children(PROVIDERS.map(provider => btn('provider-' + provider.id, provider.name, (_e, cx) => { this.provider = provider.id; cx.notify(); }, this.provider === provider.id).child(providerIcon(provider.id).size(14)))))
+        .when(this.provider === 'antigravity', el => el.child(small(t('Masuk memakai akun Google di terminal Antigravity.'))))
         .child(caption(t('PERAN')))
         .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
         .child(caption(t('NAMA')))

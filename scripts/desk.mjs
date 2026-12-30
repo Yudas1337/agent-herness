@@ -20,8 +20,8 @@ import { repositoryRemote, syncRepository } from './repository.mjs';
 const [command = 'help', input = '{}'] = process.argv.slice(2);
 const help = {
   snapshot: {}, tick: {}, 'add-project': { path: 'absolute git repo', name: 'project name' },
-  'start-worker': { project: 'id', provider: 'claude|codex|gemini', name: 'worker name', role: 'worker|coordinator', focus: false },
-  propose: { kind: 'start|dispatch', project: 'id for start', provider: 'claude|codex|gemini for start', name: 'name for start', worker: 'id for dispatch', task: 'scope' },
+  'start-worker': { project: 'id', provider: 'claude|codex|antigravity|gemini', name: 'worker name', role: 'worker|coordinator', focus: false },
+  propose: { kind: 'start|dispatch', project: 'id for start', provider: 'claude|codex|antigravity|gemini for start', name: 'name for start', worker: 'id for dispatch', task: 'scope' },
   ask: { question: 'question', choices: ['A', 'B'], to: 'terminal-id (defaults HC_TERMINAL_ID)' },
   answer: { id: 'decision-id', answer: 'one of the choices' },
   dispatch: { worker: 'worker-id', task: 'scope' }, stop: { worker: 'worker-id' }, restart: { worker: 'worker-id' },

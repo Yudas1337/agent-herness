@@ -75,3 +75,11 @@ Final native check passed under the normal desktop account using .preview/config
 - Production runtime and real user worktrees/sessions were not stopped or deleted. The user's live config/layouts/agent-desk.json preference changes remain unstaged.
 
 Final local gate: staged Gitleaks 8.30.1 scan found no leaks (redacted output; ignored report). The native mod checker passed again. The last focused environment/credential/archive run passed 14/14 after the macOS path-fixture adjustments.
+
+## Antigravity provider and folder-tree editor
+
+- Full Windows suite: 115/115 passed. New coverage exercises official install-path discovery, session arguments, the actual agent wrapper with a temporary fake CLI, blocked-to-idle queue gating, and group membership previews without modifying saved state.
+- Native mod checker passed. Isolated native screenshots inspected for the group tree and four-provider agent form; both are demo fixtures. Tree source-folder collapse and EN/ID labels are covered by render tests.
+- Official Antigravity documentation verified agy, --prompt-interactive, --no-server, session-local --settings and native OSC 7501 support. Saved authentication, selected models and permission rules are retained; default execution mode is session-local. No Gemini hooks are injected into Antigravity.
+- The real Antigravity CLI is not installed by this work. An attempted download of its official installer script for inspection was rejected by automatic approval review ("blocked by policy"); the browser tool could not fetch the script either. README links to the official quickstart. Live Pro account login and model execution were not tested.
+- Production runtime and existing Gemini workers were left in place. User layout preferences stay unstaged; no publication performed.

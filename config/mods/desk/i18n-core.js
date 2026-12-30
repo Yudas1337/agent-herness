@@ -10,12 +10,17 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'NAMA GRUP': 'GROUP NAME',
+  'Centang repo untuk memindahkannya ke grup ini.': 'Select repositories to move into this group.',
+  'TUJUAN': 'DESTINATION',
+  'Tidak ada repo': 'No repositories',
+  'Masuk memakai akun Google di terminal Antigravity.': 'Sign in with your Google account in the Antigravity terminal.',
   'Atur urutan grup: ': 'Reorder groups: ',
   'Tarik repo ke grup, atau tarik grup untuk mengurutkan.': 'Drag repos into groups, or drag groups to reorder.',
-"Tempel ringkasan publik ke sesi Claude, Codex, atau Gemini tujuan.": "Paste the public summary into the destination Claude, Codex, or Gemini session.",
-"Satu tempat untuk mengarahkan Claude Code, Codex, dan Gemini CLI.": "One workspace for Claude Code, Codex, and Gemini CLI.",
-"2. Buat Koordinator, pilih Claude Code, Codex, atau Gemini CLI.": "2. Create a coordinator and choose Claude Code, Codex, or Gemini CLI.",
-"Login dan izin tetap dikelola Claude/Codex/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.": "Login and permissions stay with Claude/Codex/Gemini. The dashboard does not push, merge, or deploy automatically.",
+"Tempel ringkasan publik ke sesi Claude, Codex, Antigravity, atau Gemini tujuan.": "Paste the public summary into the destination Claude, Codex, Antigravity, or Gemini session.",
+"Satu tempat untuk mengarahkan Claude Code, Codex, Antigravity CLI, dan Gemini CLI.": "One workspace for Claude Code, Codex, Antigravity CLI, and Gemini CLI.",
+"2. Buat Koordinator, pilih Claude Code, Codex, Antigravity CLI, atau Gemini CLI.": "2. Create a coordinator and choose Claude Code, Codex, Antigravity CLI, or Gemini CLI.",
+"Login dan izin tetap dikelola Claude/Codex/Antigravity/Gemini. Dashboard tidak melakukan push, merge, atau deploy otomatis.": "Login and permissions stay with Claude/Codex/Antigravity/Gemini. The dashboard does not push, merge, or deploy automatically.",
   'BAHASA': 'LANGUAGE',
   'Coba lagi / Mulai': 'Retry / Start',
   'Tarik repo ke grup: ': 'Drop repository into a group: ',

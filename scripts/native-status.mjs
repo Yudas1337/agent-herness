@@ -8,13 +8,13 @@ export function nativeStatus(record) {
 export function isProvider(record) {
   if (record?.state !== 'live' || record.reported !== true) return false;
   const name = record.foreground?.name?.toLowerCase();
-  if (['claude', 'claude.exe', 'codex', 'codex.exe', 'gemini', 'gemini.exe'].includes(name)) return true;
+  if (['claude', 'claude.exe', 'codex', 'codex.exe', 'gemini', 'gemini.exe', 'agy', 'agy.exe'].includes(name)) return true;
   const argv = record.foreground?.argv;
   if (!['node.exe', 'node'].includes(name) || !Array.isArray(argv) || typeof argv[1] !== 'string') return false;
   const normalize = value => pathKey(value).replaceAll('\\', '/');
   if (normalize(argv[1]) !== normalize(path.join(root, 'scripts', 'agent.mjs'))) return false;
   const app = record.status?.app;
-  return (argv[2] === 'claude' && ['claude-code', 'claude'].includes(app)) || (argv[2] === 'codex' && app === 'codex') || (argv[2] === 'gemini' && app === 'gemini');
+  return (argv[2] === 'claude' && ['claude-code', 'claude'].includes(app)) || (argv[2] === 'codex' && app === 'codex') || (argv[2] === 'gemini' && app === 'gemini') || (argv[2] === 'antigravity' && ['agy', 'antigravity', 'antigravity-cli'].includes(app));
 }
 export function assertResetSafe(result, tasks = []) {
   let terminals;

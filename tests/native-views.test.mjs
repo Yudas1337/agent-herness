@@ -81,6 +81,18 @@ test('group editor and project group picker render in English and Indonesian wit
     assert.ok(context.text.includes(mode === 'group' ? language === 'en' ? 'MANAGE GROUP' : 'KELOLA GRUP' : 'Airpay'));
   }
 });
+
+test('group editor renders parent folders with repo children and supports collapsed source folders', () => {
+  for(const language of ['en','id']) {
+    reset(language);context.props={mode:'group',group:'side'};
+    context.shared['desk.snapshot']={...snapshot,groups:[{id:'work',name:'Workspace'},{id:'side',name:'Side projects'}],projects:[{id:'p1',name:'Mobile',group:'work'},{id:'p2',name:'Backend',group:'work'}]};
+    let current=view();current.name={value:()=> 'Side projects'};groupForm(current,{});
+    assert.ok(context.text.indexOf('Workspace')<context.text.indexOf('Mobile'));
+    assert.ok(context.text.includes('Backend'));assert.ok(!context.text.some(text=>text.startsWith('Current group:')));
+    assert.ok(context.text.includes(language==='en'?'DESTINATION':'TUJUAN'));
+    current.groupTreeCollapsed={work:true};context.text=[];groupForm(current,{});assert.ok(context.text.includes('Workspace'));assert.ok(!context.text.includes('Mobile'));
+  }
+});
 test('source control renders explicit repo/worktree context and staged-only commit controls', () => {
   reset(); const current = view(); current.gitTarget = { project: 'p1' }; current.gitMessage = { value: () => 'Reviewed commit' };
   current.gitData = { target: current.gitTarget, cwd: 'C:/repo', branch: 'feature/test', version: {}, remotes: [{ name: 'origin', pushUrls: ['https://github.com/example/repo.git'] }], stagedCount: 1, files: [{ path: 'staged.txt', staged: true, code: 'M ' }, { path: 'unstaged.txt', unstaged: true, code: ' M' }] };
