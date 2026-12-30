@@ -26,6 +26,7 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Worker** | Summary, Details, and History: public reports, branch, HEAD, Git changes, tasks, and recorded events. |
 | **Themes** | 20 light/dark palettes for the dashboard and terminal, saved between sessions. |
 | **EN / ID** | English by default, with a persistent Bahasa Indonesia option. |
+| **Sidebar groups** | Organize repositories under names such as Airpay, with collapsible groups and each repository's own workers. |
 
 Each worker gets a **separate Git worktree**. Coordinator proposals wait for your decision; a durable SQLite queue waits until the provider is ready. At most two tracked tasks run simultaneously. Provider login, folder trust, and tool permissions remain in the provider's terminal.
 
@@ -55,6 +56,33 @@ Example coordinator request:
 > Propose a Claude backend worker and a Codex frontend worker for this project. Explain their scopes and wait for my decision in Inbox.
 
 Worktrees start from HEAD; uncommitted local changes are excluded. Moving a card updates its tracker stage; **Run** queues execution. Direct terminal conversations follow the provider's behavior and are outside the dashboard's two-task queue limit.
+
+## Group repositories in the sidebar
+
+Keep adding Git repositories through **+ Project**, then organize them under a
+name such as **Airpay**:
+
+```text
+Airpay
+├── adminpanel-be
+│   └── Backend worker
+└── auth-service
+    └── Auth worker
+```
+
+1. Click **+ Group** in Explorer, enter a name, select repositories, and **Save group**.
+2. Click the group arrow to collapse/expand it; the choice is saved between sessions.
+3. Use **⋯** on a group to rename it or change its members.
+4. Use **⋯** beside a repository to move it to another group or choose **Ungrouped**.
+
+![Airpay sidebar group with separate repository workers](docs/screenshots/groups.png)
+
+Groups organize the sidebar. Repository locations, worktrees, worker assignments,
+and task execution stay the same. A repository belongs to one group at a time;
+selecting one from another group moves its membership. **Remove group** only
+ungroups its repositories and preserves their workers and tasks. Existing
+projects remain available without creating a group, and repositories are still
+added individually rather than discovered by scanning a root folder.
 
 ## Interface language
 

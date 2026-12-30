@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync } from 'node:fs';
 import path from 'node:path';
-const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos']);
+const tables = new Set(['projects', 'workers', 'tasks', 'decisions', 'events', 'usage', 'repos', 'groups']);
 const tracked = new Set(['workers', 'tasks', 'decisions']);
 const publicFields = ['name', 'provider', 'role', 'status', 'observed', 'title', 'phase', 'next', 'report', 'summary', 'priority', 'category', 'stage', 'question', 'answer', 'error'];
 

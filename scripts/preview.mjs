@@ -14,7 +14,7 @@ for (const dir of [base, config, path.join(config, 'data'), path.join(base, 'scr
 
 function prepare() {
   mkdirSync(path.join(config, 'mods', 'desk'), { recursive: true });
-  for (const file of ['main.js', 'ui.js', 'screens.js', 'charts.js', 'tracker.js', 'themes.js', 'theme-catalog.js', 'theme-settings.js', 'i18n-core.js', 'i18n.js', 'mod.json']) copyFileSync(path.join(root, 'config', 'mods', 'desk', file), path.join(config, 'mods', 'desk', file));
+  for (const file of ['main.js', 'ui.js', 'screens.js', 'charts.js', 'tracker.js', 'themes.js', 'theme-catalog.js', 'theme-settings.js', 'i18n-core.js', 'i18n.js', 'groups.js', 'mod.json']) copyFileSync(path.join(root, 'config', 'mods', 'desk', file), path.join(config, 'mods', 'desk', file));
   mkdirSync(path.join(config, 'themes'), { recursive: true });
   for (const f of readdirSync(path.join(root, 'config', 'themes')).filter(f => f.startsWith('agent-desk-'))) copyFileSync(path.join(root, 'config', 'themes', f), path.join(config, 'themes', f));
   const screenFile = path.join(config, 'mods', 'desk', 'screens.js');
@@ -46,6 +46,13 @@ function prepare() {
   events.push({ id: 'ui-report', type: 'worker.report', workerId: 'ui-claude', at: at(0), fields: { report: workers[0].report, next: workers[0].next } });
   const repos = [{ id: 'ui-project', project: 'ui-project', remote: { host: 'github.com', repoPath: 'fixture/ui', provider: 'github' }, fetchedAt: at(0), prs: [{ number: 12, title: '[DEMO] Refactor login components', author: 'fixture', reviewers: ['reviewer-uji'], labels: ['UI fixture'], provider: 'github', host: 'github.com', repo: 'fixture/ui', updated: at(0), draft: false, url: 'https://example.invalid' }], issues: [{ number: 8, title: '[DEMO] Fix form validation', author: 'fixture', reviewers: [], labels: ['bug'], provider: 'gitlab', host: 'gitlab.com', repo: 'fixture/ui', updated: at(1), url: 'https://example.invalid' }] }];
   const fixture = { projects: [{ id: 'ui-project', name: 'DEMO REPO', path: base }], workers, tasks, decisions, events, repos, usage: [{ provider: 'claude' }], trackingSince: at(6) };
+  fixture.groups = [{ id: 'ui-airpay', name: 'Airpay (Demo)' }];
+  fixture.projects[0] = { ...fixture.projects[0], name: 'adminpanel-be', group: 'ui-airpay' };
+  fixture.projects.push({ id: 'ui-auth', name: 'auth-service', path: path.join(base, 'auth-service'), group: 'ui-airpay' });
+  fixture.workers[1].project = 'ui-auth'; fixture.workers[1].name = 'UI Auth Codex';
+  for (const task of fixture.tasks) task.project = fixture.workers.find(worker => worker.id === task.worker).project;
+  const driverFile = path.join(driver, 'main.js');
+  writeFileSync(driverFile, readFileSync(driverFile, 'utf8').replace('const c=await nextCommand();', "const c=await nextCommand();if(c==='groupedit')openOverlay({mod:'desk',kind:'dialog',width:620,height:620,props:{mode:'group',group:'ui-airpay'}});if(c==='projectgroup')openOverlay({mod:'desk',kind:'dialog',width:620,height:620,props:{mode:'project-group',project:'ui-project'}});if(c==='collapsegroup')setShared('desk.collapsedGroups',{'ui-airpay':true});if(c==='expandgroup')setShared('desk.collapsedGroups',{});"));
   writeFileSync(path.join(base, 'fixture.json'), JSON.stringify(fixture));
   const helper = `import{readFileSync}from'node:fs';import{summarize}from ${JSON.stringify(pathToFileURL(path.join(root, 'scripts', 'summary.mjs')).href)};const data=JSON.parse(readFileSync(${JSON.stringify(path.join(base, 'fixture.json'))},'utf8'));const cmd=process.argv[2];const p=JSON.parse(process.argv[3]||'{}');if(cmd==='snapshot')console.log(JSON.stringify(data));else if(cmd==='summary')console.log(JSON.stringify(summarize(data,Number(p.days||7))));else if(cmd==='worker-detail'){const w=data.workers.find(w=>w.id===p.worker);console.log(JSON.stringify({worker:w,history:data.events.filter(e=>e.workerId===p.worker).reverse(),tasks:data.tasks.filter(t=>t.worker===p.worker),git:{branch:'fixture/ui-test',head:'UI-TEST',status:'',diff:'',commits:'UI-TEST Example commit display'}}));}else{console.error(JSON.stringify({error:'UI preview mode; real actions are disabled.'}));process.exitCode=1;}`;
   writeFileSync(path.join(base, 'scripts', 'desk.mjs'), helper);

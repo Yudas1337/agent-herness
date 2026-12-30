@@ -23,6 +23,8 @@ registerHooks({ resolve(specifier, context, next) {
 } });
 const { context } = await import(hostURL);
 const { extraForm, kanbanScreen } = await import('../config/mods/desk/screens.js');
+const { sidebar, groupForm } = await import('../config/mods/desk/groups.js');
+const { element } = await import(hostURL);
 const snapshot = {
   projects: [{ id: 'p1', name: 'Koordinator' }],
   workers: [{ id: 'w1', project: 'p1', name: 'Backend', provider: 'claude', role: 'worker' }],
@@ -46,5 +48,32 @@ test('Kanban project/search filters work in both languages and preserve project/
     assert.ok(context.text.includes('Koordinator')); assert.ok(context.text.includes('Ringkasan'));
     assert.ok(context.text.includes(language === 'en' ? 'ALL PROJECTS' : 'SEMUA PROYEK'));
     assert.ok(context.text.includes(language === 'en' ? 'SELECT WORKER & RUN' : 'PILIH WORKER & JALANKAN'));
+  }
+});
+test('sidebar renders named groups, ungrouped legacy projects and persistent collapse state', () => {
+  reset();
+  const state = { ...snapshot, groups: [{ id: 'g1', name: 'Ringkasan' }], projects: [
+    { id: 'p1', name: 'adminpanel-be', group: 'g1' }, { id: 'p2', name: 'auth-service', group: 'g1' },
+    { id: 'p3', name: 'Legacy repo' }, { id: 'p4', name: 'Orphan repo', group: 'missing' }
+  ] };
+  const card = project => element().child(project.name);
+  sidebar(state, [], card);
+  for (const name of ['Ringkasan', 'adminpanel-be', 'auth-service', 'Legacy repo', 'Orphan repo', 'UNGROUPED']) assert.ok(context.text.includes(name));
+  context.shared['desk.collapsedGroups'] = { g1: true }; context.text = [];
+  sidebar(state, [], card);
+  assert.ok(context.text.includes('Ringkasan')); assert.ok(context.text.includes('Legacy repo'));
+  assert.ok(!context.text.includes('adminpanel-be')); assert.ok(!context.text.includes('auth-service'));
+  context.text = []; sidebar(snapshot, [], card);
+  assert.ok(context.text.includes('Koordinator')); assert.ok(!context.text.includes('UNGROUPED'));
+});
+test('group editor and project group picker render in English and Indonesian with empty/legacy data', () => {
+  for (const language of ['en', 'id']) for (const mode of ['group', 'project-group']) {
+    reset(language); context.props = { mode, project: 'p1' };
+    assert.doesNotThrow(() => groupForm(view(), {}));
+    if (mode === 'group') assert.ok(context.text.includes(language === 'en' ? 'NEW GROUP' : 'GRUP BARU'));
+    context.shared['desk.snapshot'] = { ...snapshot, groups: [{ id: 'g1', name: 'Airpay' }] };
+    context.props.group = 'g1'; context.text = [];
+    assert.doesNotThrow(() => groupForm(view(), {}));
+    assert.ok(context.text.includes(mode === 'group' ? language === 'en' ? 'MANAGE GROUP' : 'KELOLA GRUP' : 'Airpay'));
   }
 });

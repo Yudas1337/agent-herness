@@ -5,6 +5,7 @@ import { DeskStore } from './store.mjs';
 import { Desk } from './workflow.mjs';
 import { root, app, core, environment } from './environment.mjs';
 import { Tracker } from './tracking.mjs';
+import { ProjectGroups } from './groups.mjs';
 import { summarize } from './summary.mjs';
 import { Credentials, consumeConnectionFile, discardConnectionFile } from './credentials.mjs';
 import { repositoryRemote, syncRepository } from './repository.mjs';
@@ -25,6 +26,9 @@ const help = {
   'discard-connection': { file: 'temporary connection file' },
   'repo-info': { project: 'project-id' }, 'repo-sync': { project: 'optional project-id, otherwise all' },
   'open-remote': { project: 'project-id', kind: 'pr|issue', number: 'integer' },
+  'group-save': { id: 'optional existing group-id', name: 'group name', projects: ['project-id'] },
+  'group-assign': { project: 'project-id', group: 'group-id or null to ungroup' },
+  'group-remove': { id: 'group-id; only removes grouping, preserves all projects/workers' },
 };
 if (command === 'help') { console.log(JSON.stringify({ usage: 'desk COMMAND JSON or @JSON_FILE', commands: help }, null, 2)); }
 else {
@@ -46,8 +50,10 @@ else {
       try { return out ? JSON.parse(out) : {}; } catch { return { output: out }; }
     }});
     const tracker = new Tracker(store);
+    const groups = new ProjectGroups(store);
     const handlers = {
       snapshot: () => desk.snapshot(), tick: () => desk.tick(), 'add-project': () => desk.addProject(payload),
+      'group-save': () => groups.save(payload), 'group-assign': () => groups.assign(payload), 'group-remove': () => groups.remove(payload),
       'start-worker': () => desk.startWorker(payload), propose: () => desk.propose(payload), ask: () => desk.ask(payload),
       answer: () => desk.answer(payload), dispatch: () => desk.dispatch(payload), stop: () => desk.stop(payload), restart: () => desk.restart(payload),
       done: () => desk.finish(payload, 'completed'), fail: () => desk.finish(payload, 'error'),

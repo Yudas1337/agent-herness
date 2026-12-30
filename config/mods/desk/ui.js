@@ -10,7 +10,7 @@ export const TASK_STATUS = { backlog: 'BACKLOG', queued: 'ANTRE', sending: 'MENG
 export const STAGES = [{ id: 'backlog', name: 'BACKLOG', colorKey: 'muted' }, { id: 'ready', name: 'SIAP', colorKey: 'cyan' }, { id: 'doing', name: 'DIKERJAKAN', colorKey: 'purple' }, { id: 'review', name: 'REVIEW', colorKey: 'orange' }, { id: 'done', name: 'SELESAI', colorKey: 'lime' }];
 export const PHASE = { build: 'BIKIN', review: 'REVIEW', ship: 'RILIS', docs: 'DOKUMEN', other: 'LAINNYA' };
 export const navItems = [{ id: 'inbox', label: 'Inbox' }, { id: 'pr', label: 'PR' }, { id: 'issue', label: 'Issue' }, { id: 'kanban', label: 'Kanban' }, { id: 'summary', label: 'Ringkasan' }, { id: 'files', label: 'Files' }, { id: 'changes', label: 'Changes' }, { id: 'worker', label: 'Worker' }];
-export const data = () => shared('desk.snapshot') || { projects: [], workers: [], tasks: [], decisions: [], events: [], repos: [], usage: [] };
+export const data = () => shared('desk.snapshot') || { projects: [], workers: [], tasks: [], decisions: [], events: [], repos: [], usage: [], groups: [] };
 export const small = text => div().text_size(9).font_medium().text_color(C.muted).child(String(text ?? ''));
 export const tag = (text, color = C.lime) => div().px(5).py(2).bg(color + '18').border_1().border_color(color + '60').text_color(color).text_size(9).font_semibold().child(String(text ?? ''));
 export const button = (id, text, action, primary = false) => h_flex().id(id).h(27).px(8).gap(5).items_center().justify_center().border_1().border_color(primary ? C.lime : C.line).bg(primary ? C.lime : C.panel).text_color(primary ? C.onAccent : C.text).text_size(10).font_medium().cursor_pointer().hover(s => s.bg(primary ? C.lime : C.hover)).on_click(action).child(String(text ?? ''));

@@ -1,6 +1,7 @@
 {
   "place": "none",
   "palette": [
+    { "title": "Agent Desk: Add sidebar group", "command": "desk.group", "words": "group workspace airpay organize project" },
     {
       "title": "Agent Desk: Getting started",
       "command": "desk.help",
