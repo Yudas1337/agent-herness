@@ -16,7 +16,7 @@ export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
 export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>{if(context.rendering)throw Error('Cannot create state during render');return {on(){}};}}, checking=()=>context.checking ?? true, pickFolder=async()=>context.pickFolder?.()??null, pickFiles=async()=>null;
 export class View {}
-export const ScrollHandle={new:()=>({})}, terminals=()=>[],spaces=()=>[],focused=()=>({}),setAgentOrder=()=>{},exec=()=>{},window=()=>({}),setWindowTitle=()=>{},nextCommand=()=>{};
+export const ScrollHandle={new:()=>({})}, terminals=()=>[],spaces=()=>[],focused=()=>({}),setAgentOrder=()=>{},exec=(...args)=>context.exec?.(...args),window=()=>({}),setWindowTitle=()=>{},nextCommand=()=>{};
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
@@ -35,6 +35,7 @@ const { sourceControlScreen } = await import('../config/mods/desk/source-control
 const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
 const { default: Desk } = await import('../config/mods/desk/main.js');
+const {connectionForm,connectionTarget}=await import('../config/mods/desk/connections.js');
 const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
 const { profileForm } = await import('../config/mods/desk/profiles.js');
 const {workerBranches}=await import('../config/mods/desk/worker-tree.js');
@@ -180,6 +181,45 @@ test('new project forms render init, clone, location, group and account choices 
 test('embedded URL credentials are rejected before the create form sends a process argument', () => {
   let calls=0;const current={projectURL:{value:()=> 'https://user:fixture-secret@github.com/owner/repo.git'},action(){calls++;}};
   createNewProject(current,{notify(){}});assert.equal(calls,0);assert.match(current.error,/credentials/);assert.ok(!current.error.includes('fixture-secret'));
+});
+
+test('Git connections apply saved profiles to the selected group or repository in EN/ID',()=>{
+  for(const language of ['en','id']){
+    reset(language);context.props={mode:'connect'};
+    const state={...snapshot,groups:[{id:'g1',name:'Work'},{id:'g2',name:'Personal'},{id:'empty',name:'Empty'}],projects:[{id:'a',name:'API',group:'g1'},{id:'b',name:'Mobile',group:'g1'},{id:'c',name:'Website',group:'g2'},{id:'d',name:'Legacy',group:'missing'}]};
+    context.shared['desk.snapshot']=state;const sent=[];
+    const current={...view(),connectionProject:'a',availableConnections:[{host:'gitlab.com',profile:'work'}],action(...args){sent.push(args);}};
+    connectionForm(current,{});context.clicks['connection-scope-group']({},{notify(){}});
+    assert.deepEqual(connectionTarget(current,state),{projects:['a','b']});
+    context.text=[];connectionForm(current,{});assert.ok(context.text.includes(language==='en'?'All repositories in this group (2)':'Semua repository dalam grup ini (2)'));
+    context.clicks['connection-profile-gitlab.com-work']({},{});assert.deepEqual(sent[0][2],{projects:['a','b'],host:'gitlab.com',profile:'work'});
+    context.clicks['connection-group-g2']({},{notify(){}});assert.deepEqual(connectionTarget(current,state),{projects:['c']});
+    context.clicks['connection-group-__ungrouped__']({},{notify(){}});assert.deepEqual(connectionTarget(current,state),{projects:['d']});
+    context.clicks['connection-group-empty']({},{notify(){}});assert.equal(connectionTarget(current,state),null);
+    const count=sent.length;context.clicks['connection-profile-gitlab.com-work']({},{});assert.equal(sent.length,count);
+    current.connectionGroup='removed';assert.equal(connectionTarget(current,state),null);
+    current.connectionScope='repository';assert.deepEqual(connectionTarget(current,state),{project:'a'});
+    current.busy=true;context.clicks['connection-scope-group']({},{notify(){}});assert.equal(current.connectionScope,'repository');
+  }
+});
+
+test('saving a Git profile assigns the selected group through one bulk call',async()=>{
+  reset();context.checking=false;context.files={};context.props={mode:'connect',overlay:'git-connection'};
+  context.shared['desk.snapshot']={...snapshot,groups:[{id:'g1',name:'Work'}],projects:[{id:'a',group:'g1'},{id:'b',group:'g1'}]};
+  context.exec=async()=>({code:0,stdout:JSON.stringify({host:'gitlab.com',profile:'work'})});
+  const calls=[],pending=[];const current=Object.assign(new Desk(),{connectionScope:'group',connectionGroup:'g1',connectionProvider:'gitlab',gitAuthType:'pat',hostInput:{value:()=> 'gitlab.com'},profileInput:{value:()=> 'work'},usernameInput:{value:()=>''},tokenInput:{value:()=> 'fixture-token',set_value(){}},async call(command,payload){calls.push([command,payload]);return command==='snapshot'?context.shared['desk.snapshot']:[];}});
+  const cx={notify(){},spawn(task){pending.push(task(cx));}};
+  const closed=[];context.closeOverlay=id=>{assert.equal(current.pendingConnection,null);assert.ok(Object.values(context.files).every(value=>value===''));closed.push(id);};
+  try{
+    current.connect(cx);await Promise.all(pending);assert.equal(current.error,'');assert.equal(current.busy,false);assert.deepEqual(calls[0],['connection-assign',{projects:['a','b'],host:'gitlab.com',profile:'work'}]);assert.equal(current.pendingConnection,null);assert.deepEqual(closed,['git-connection']);
+    for(const failure of ['save','assign']){
+      closed.length=0;pending.length=0;
+      context.exec=async()=>failure==='save'?{code:1,stderr:JSON.stringify({error:'Save failed'})}:{code:0,stdout:JSON.stringify({host:'gitlab.com',profile:'work'})};
+      current.call=async()=>{throw Error('Assignment failed');};
+      current.connect(cx);await Promise.all(pending);assert.deepEqual(closed,[]);assert.match(current.error,/failed/i);assert.equal(current.busy,false);assert.equal(current.pendingConnection,null);
+    }
+  }
+  finally{delete context.checking;delete context.exec;delete context.files;delete context.closeOverlay;}
 });
 
 test('agent name is shown before the scrolling project picker and submitted for either role', () => {

@@ -10,6 +10,10 @@ export function formatDate(value, language = 'en', time = false) {
 // Source labels are Indonesian; English is the default rendered language.
 // Only explicitly marked interface text passes through this catalog.
 export const messages = {
+  'GUNAKAN AKUN UNTUK':'USE ACCOUNT FOR',
+  'Grup':'Group',
+  'Semua repository dalam grup ini':'All repositories in this group',
+  'PROFIL TERSIMPAN · PILIH UNTUK MENGHUBUNGKAN KE GRUP':'SAVED PROFILES · SELECT TO BIND TO GROUP',
   'PUSAT RESPONS':'RESPONSE CENTER',
   'Pusat respons':'Response center',
   'Buka sesi':'Open session',

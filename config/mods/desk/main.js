@@ -1,6 +1,7 @@
 import {decisionCard,initDecisionInputs} from './decisions.js';
 import { PROVIDERS, providerName } from './provider-catalog.js';
 import { initNewProject, newProjectForm } from './project-create.js';
+import { connectionTarget } from './connections.js';
 import { initAgentPicker, agentProjectPicker } from './agent-project-picker.js';
 import { selectedAgentProject } from './agent-projects.js';
 import { initProfiles, profileForm } from './profiles.js';
@@ -213,21 +214,27 @@ export default class Desk extends View {
   }
   connect(cx) {
     if (this.busy || checking()) return;
+    const target = connectionTarget(this, snapshot());
+    if (this.connectionScope === 'group' && !target) return;
+    const overlay = props()?.overlay;
     this.busy = true; this.error = ''; cx.notify();
     cx.spawn(async cx => {
       const file = appHome() + '/data/pending-connection-' + Date.now().toString(36) + '-' + Math.random().toString(36).slice(2) + '.json';
       const raw = JSON.stringify({ host: this.hostInput.value().trim(), provider: this.connectionProvider, profile: this.profileInput.value().trim(), authType: this.gitAuthType, username: this.usernameInput.value().trim(), ...(this.gitAuthType === 'password' ? { password: this.tokenInput.value() } : { token: this.tokenInput.value() }) });
       this.pendingConnection = file;
+      let saved = false;
       try {
         await writeTextFile(file, raw, null); this.tokenInput.set_value('');
         const r = await exec('node', [appHome() + '/../scripts/desk.mjs', 'connect', '@' + file], { timeout: 30000 });
         if (r.code !== 0) { let message = t('Koneksi belum tersimpan'); try { message = JSON.parse(r.stderr).error || message; } catch {} throw Error(message); }
         const connection = JSON.parse(r.stdout).host ? JSON.parse(r.stdout) : JSON.parse(r.stdout).connection;
-        if (this.connectionProject) { await this.call('connection-assign', { project: this.connectionProject, host: connection.host, profile: connection.profile }); setShared('desk.snapshot', await this.call('snapshot')); }
+        if (target) { await this.call('connection-assign', { ...target, host: connection.host, profile: connection.profile }); setShared('desk.snapshot', await this.call('snapshot')); }
         this.availableConnections = await this.call('connections');
         notify({ title: t('Koneksi tersimpan'), body: t('Buka PR atau Issue, lalu klik Refresh.'), level: 'info' });
+        saved = true;
       } catch (error) { this.error = error.message; }
       finally { try { await writeTextFile(file, '', raw); } catch {} this.pendingConnection = null; this.busy = false; cx.notify(); }
+      if (saved) closeOverlay(overlay);
     });
   }
   async close(cx) {

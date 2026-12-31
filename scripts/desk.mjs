@@ -54,7 +54,7 @@ const help = {
   'delegate-pending': {coordinator:'coordinator-id; explicitly process up to 20 existing worker proposals under Auto-delegate'},
   message: {from:'sender-id; inferred from the current terminal when omitted',to:'recipient coordinator-id',text:'public message; never authorizes execution',replyTo:'optional original message-id'},
   'message-info': {message:'message-id; read public message context'},
-  'worker-detail': { worker: 'worker-id' }, summary: { days: '7|14|30' }, connections: {}, 'connection-assign': { project: 'project-id', host: 'saved host', profile: 'account profile name or null for default' }, connect: 'Use @temporary-file only',
+  'worker-detail': { worker: 'worker-id' }, summary: { days: '7|14|30' }, connections: {}, 'connection-assign': { project: 'project-id; use either project or projects', projects: ['explicit project-ids for atomic group assignment'], host: 'saved host', profile: 'account profile name or null for default' }, connect: 'Use @temporary-file only',
   'discard-connection': { file: 'temporary connection file' },
   'repo-info': { project: 'project-id' }, 'repo-sync': { project: 'optional project-id, otherwise all' },
   'open-remote': { project: 'project-id', kind: 'pr|issue', number: 'integer' },
