@@ -14,7 +14,8 @@ export function element() { let node,elementId; node = new Proxy({}, {get(_t,key
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
-export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>{if(context.rendering)throw Error('Cannot create state during render');return {on(){}};}}, checking=()=>context.checking ?? true, pickFolder=async()=>context.pickFolder?.()??null, pickFiles=async()=>null;
+const state=options=>{if(context.rendering)throw Error('Cannot create state during render');let value=options?.value||'';return {on(){},value:()=>value,set_value(next){value=next;},set_masked(){},focus(){}};};
+export const InputState={new:state}, TextareaState={new:state},EditorState={new:state},Editor={new:element}, checking=()=>context.checking ?? true, pickFolder=async()=>context.pickFolder?.()??null, pickFiles=async()=>null;
 export class View {}
 export const ScrollHandle={new:()=>({})}, terminals=()=>[],spaces=()=>[],focused=()=>({}),setAgentOrder=()=>{},exec=(...args)=>context.exec?.(...args),window=()=>({}),setWindowTitle=()=>{},nextCommand=()=>{};
 export const SliderState={new:()=>({on(){},set_value(){}})};
@@ -36,6 +37,8 @@ const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
 const { default: Desk } = await import('../config/mods/desk/main.js');
 const {connectionForm,connectionTarget}=await import('../config/mods/desk/connections.js');
+const {initApiClient,apiClient,openApiClient,apiRun,apiScopeChange,apiScopeTree}=await import('../config/mods/desk/api-client.js');
+const {apiFieldValues,setApiFields,apiFields}=await import('../config/mods/desk/api-fields.js');
 const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
 const { profileForm } = await import('../config/mods/desk/profiles.js');
 const {workerBranches}=await import('../config/mods/desk/worker-tree.js');
@@ -57,6 +60,64 @@ const snapshot = { decisions: [],
 };
 const view = () => ({ project: 'p1', assignedWorker: '', priority: 'normal', category: 'build', handle: {}, name: {}, task: {}, tokenInput: {}, hostInput: {}, searchInput: { value: () => 'Ringkasan' }, connectionProvider: 'github' });
 const reset = (language = 'en') => { context.props = {}; context.shared = { 'desk.snapshot': snapshot, 'desk.locale': language }; context.text = []; };
+
+test('API client opens in the existing right split and renders request, auth, environment and response tabs in EN/ID',()=>{
+  for(const language of ['en','id']){
+    reset(language);context.props={part:'board'};const current={};initApiClient(current,{timer:{every(){}},notify(){}});
+    openApiClient();assert.equal(context.shared['desk.rightView'],'api');
+    for(const tab of ['params','headers','body','auth','environment','saved','scope']){current.apiTab=tab;context.rendering=true;try{apiClient(current,{});}finally{context.rendering=false;}}
+    for(const label of ['API CLIENT','GET','POST','PUT','PATCH','DELETE','HEAD','OPTIONS','Bearer','Basic','local','dev'])assert.ok(context.text.includes(label),label);
+    assert.ok(context.text.includes(language==='en'?'Send request':'Kirim request'));
+    context.clicks['api-close']({},{});assert.equal(context.shared['desk.rightView'],'worker');
+  }
+});
+
+test('API send uses a disposable file, keeps HTTP error responses and scopes saved data',async()=>{
+  reset();context.props={part:'board'};context.checking=false;context.files={};let payload;
+  context.exec=async(_program,args)=>{assert.equal(args.length,2);assert.ok(args[1].startsWith('@'));payload=JSON.parse(context.files[args[1].slice(1)]);return {code:0,stdout:JSON.stringify({status:401,statusText:'Unauthorized',headers:{'content-type':'application/json'},body:'{"error":"fixture"}',durationMs:8,bytes:19,truncated:false})};};
+  const current={};initApiClient(current,{timer:{every(){}},notify(){}});current.apiURL.set_value('http://localhost/test');current.apiReady=true;
+  const pending=[],cx={notify(){},spawn(task){pending.push(task(cx));}};
+  try{apiRun(current,cx,'send');await Promise.all(pending);assert.equal(payload.operation,'send');assert.equal(payload.request.url,'http://localhost/test');assert.equal(current.apiResponse.status,401);assert.match(current.apiResponseText.value(),/fixture/);assert.ok(Object.values(context.files).every(value=>value===''));current.apiAuthToken.set_value('fixture-token');apiScopeChange(current,cx,'group:g2');assert.equal(current.apiAuthToken.value(),'');assert.equal(current.apiResponse,null);}
+  finally{await Promise.all(pending);delete context.exec;delete context.files;delete context.checking;}
+});
+
+test('API client selects a scope after the workspace snapshot arrives',async()=>{
+  reset();context.checking=false;context.shared['desk.snapshot']={projects:[],workers:[],groups:[]};context.files={};
+  context.exec=async()=>({code:0,stdout:JSON.stringify({requests:[],environments:[{id:'local',name:'local',variables:{baseUrl:'http://localhost:3000'}}]})});
+  let tick;const pending=[],cx={notify(){},spawn(task){pending.push(task(cx));},timer:{every(_ms,callback){tick=callback;}}};const current={};
+  try{initApiClient(current,cx);assert.equal(current.apiScope,'');openApiClient();context.shared['desk.snapshot']=snapshot;tick(cx);await Promise.all(pending);assert.equal(current.apiScope,'project:p1');assert.equal(current.apiReady,true);assert.match(current.apiVariables.value(),/baseUrl/);}
+  finally{delete context.checking;delete context.exec;delete context.files;}
+});
+
+test('header and param tables edit native rows, preserve legacy requests and toggle or remove rows in EN/ID',()=>{
+  for(const language of ['en','id'])for(const kind of ['headers','params']){
+    reset(language);const current={};initApiClient(current,{timer:{every(){}},notify(){}});
+    setApiFields(current,kind,{'X-Fixture':['first','second']});
+    assert.deepEqual(apiFieldValues(current,kind).map(row=>row.value),['first','second']);
+    context.rendering=true;try{apiFields(current,kind);}finally{context.rendering=false;}
+    for(const label of [language==='en'?'Key':'Key',language==='en'?'Value':'Nilai',language==='en'?'Description':'Deskripsi'])assert.ok(context.text.includes(label),label);
+    assert.ok(!context.text.some(text=>text.includes('JSON')));
+    const rows=current.apiFieldRows[kind],first=rows[0],id=first.id;
+    context.clicks['api-'+kind+'-enabled-'+id]({},{notify(){}});assert.equal(apiFieldValues(current,kind)[0].enabled,false);
+    first.description.set_value('Notes');assert.equal(apiFieldValues(current,kind)[0].description,'Notes');
+    context.clicks['api-'+kind+'-remove-'+id]({},{notify(){}});assert.equal(apiFieldValues(current,kind).length,1);
+    const count=current.apiFieldRows[kind].length;context.clicks['api-'+kind+'-add']({},{notify(){}});assert.equal(current.apiFieldRows[kind].length,count+1);
+    const saved=apiFieldValues(current,kind);setApiFields(current,kind,saved);assert.deepEqual(apiFieldValues(current,kind),saved);
+  }
+});
+
+test('API scope picker nests projects under collapsible groups and preserves independent group/project selection',()=>{
+  for(const language of ['en','id']){
+    reset(language);context.shared['desk.snapshot']={...snapshot,groups:[{id:'g1',name:'Work'},{id:'g2',name:'Personal'},{id:'empty',name:'Empty'}],projects:[{id:'a',name:'API',group:'g1'},{id:'b',name:'Mobile',group:'g1'},{id:'c',name:'Website',group:'g2'},{id:'d',name:'Legacy',group:'gone'},{id:'hidden',name:'Archived',group:'g1',archived:true}]};
+    const current={},cx={notify(){}};initApiClient(current,{...cx,timer:{every(){}}});
+    apiScopeTree(current,cx);assert.ok(context.text.indexOf('Work')<context.text.indexOf('API'));assert.ok(context.text.indexOf('Mobile')<context.text.indexOf('Personal'));assert.ok(context.text.includes('Legacy'));assert.ok(context.text.includes(language==='en'?'UNGROUPED':'TANPA GRUP'));assert.ok(context.text.includes('Empty'));assert.ok(!context.text.includes('Archived'));
+    const original=current.apiScope;context.clicks['api-scope-toggle-g1']({},cx);assert.equal(current.apiScope,original);context.text=[];apiScopeTree(current,cx);assert.ok(!context.text.includes('API'));assert.ok(context.text.includes('Website'));
+    context.clicks['api-scope-group:g1']({},cx);assert.equal(current.apiScope,'group:g1');context.text=[];apiScopeTree(current,cx);assert.ok(context.text.includes('API'));
+    current.apiURL.set_value('http://localhost/unsaved');context.clicks['api-scope-group:g1']({},cx);assert.equal(current.apiURL.value(),'http://localhost/unsaved');
+    context.clicks['api-scope-project:b']({},cx);assert.equal(current.apiScope,'project:b');
+    current.apiBusy=true;context.clicks['api-scope-toggle-g1']({},cx);assert.equal(current.apiScopeCollapsed.g1,false);
+  }
+});
 
 test('board Cost / Quota displays live quota source and honest cost availability in EN/ID',()=>{
   const state={workers:[{id:'source',name:'Source session',provider:'codex'}],providerMetrics:[{id:'source',provider:'codex',observedAt:'2026-12-31T09:00:00Z',limits:[{name:'primary',windowMinutes:10080,remainingPercent:94,resetAt:'2099-01-06T09:21:00Z'}]}]};

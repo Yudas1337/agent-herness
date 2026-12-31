@@ -1,6 +1,7 @@
 {
   "place": "none",
   "palette": [
+    { "title": "Agent Desk: API Client (right split)", "command": "desk.api", "words": "http request response api postman rest split" },
     { "title": "Agent Desk: Workspace profiles / Export / Import", "command": "desk.profiles", "words": "profile switch backup export import portable" },
     {
       "title": "Agent Desk: New project / Clone repository",

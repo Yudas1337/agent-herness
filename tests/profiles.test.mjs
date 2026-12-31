@@ -118,3 +118,13 @@ test('real CLI invocations keep each profile database isolated after switching',
     }
   }finally{f.store.close();}
 });
+
+test('profile API helper pins its collection database to that profile',()=>{
+  const f=fixture();try{
+    cpSync(path.join(sourceRoot,'scripts'),path.join(f.root,'scripts'),{recursive:true});writeFileSync(path.join(f.root,'package.json'),'{"type":"module"}');
+    const row=f.profiles.create({name:'API workspace'}),paths=profilePaths(f.root,row.id),file=path.join(paths.config,'data','pending-http-profile-fixture.json');
+    writeFileSync(file,JSON.stringify({operation:'list',scope:'project:fixture'}));
+    const result=spawnSync(process.execPath,[path.join(paths.home,'scripts','http-client-cli.mjs'),'@'+file],{env:{...process.env,AGENT_DESK_PROFILE:'default'},encoding:'utf8',windowsHide:true,timeout:10000});
+    assert.equal(result.status,0,result.stderr);assert.equal(JSON.parse(result.stdout).environments.length,2);assert.equal(existsSync(file),false);assert.equal(existsSync(path.join(paths.data,'api-client.sqlite')),true);assert.equal(existsSync(path.join(f.root,'data','api-client.sqlite')),false);
+  }finally{f.store.close();}
+});

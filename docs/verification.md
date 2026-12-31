@@ -1,5 +1,16 @@
 # Verification — 2026-12-30
 
+## Native API Client in the right panel — 2026-12-31
+
+- Scope picker polish: replaced the flat project/group buttons with a folder tree. Group rows remain selectable as collections; separate arrows only expand/collapse, with nested project rows, counts, selected markers, and an Ungrouped branch for legacy memberships. Clicking the active scope preserves the unsaved editor. Native preview inspected; 34 native-view checks passed, including EN/ID grouping, collapsing, empty/legacy/archived projects, busy guards, and scope selection.
+
+- Follow-up table editor: Headers and Params now use native Key/Value/Description rows with enabled checkboxes, add/remove and an automatic blank last row. Focused HTTP/native-view/translation checks passed 46/46. Local HTTP fixtures confirm duplicate query/header values and exclusion of unchecked/blank rows; persistence checks retain row descriptions and enabled flags. Legacy object requests open as rows. Native screenshot at the default right-panel width shows all three columns and the remove buttons; native checker passed. No values from the user's reference screenshot were copied into fixtures or sent.
+
+- Full Windows Node suite: 199 tests passed, zero failures (exit 0). New tests use local HTTP fixture servers for methods, variables, query arrays, auth, JSON/form bodies, HTTP errors, redirects, timeouts, compression and bounded binary previews. Persistence tests inject crypto to verify encrypted storage boundaries and scope isolation; they do not establish desktop DPAPI/Keychain interoperability.
+- Native mod checker passed and isolated app status reported no errors. Inspected the resizable right panel with a live preview terminal on the left, environment/request controls, and a selectable read-only JSON response. The displayed response is explicitly DEMO data from the offline preview helper; no real project API was contacted. The isolated preview window/core were closed afterward.
+- Fresh read-only code review found missing helper wrappers in nondefault profiles and binary response expansion beyond the native exec output cap. Both were reproduced in failing regressions and fixed. Profile helper tests execute the real CLI against a disposable profile and confirm database/file isolation. Binary/control-byte fixtures stay within the native output limit. Gzip/deflate/Brotli decoding uses the same decompressed preview cap; HEAD responses bypass decompression.
+- Requests are sent only by the explicit Send control. Input travels through disposable local files, saved collections use the existing OS encryption helpers, responses stay in memory, and TLS certificate validation remains enabled. Redirects remain inspectable responses. Collection/cURL import, OAuth flows, uploads, scripts and cookie persistence are outside this first version. API collections are local to the profile and are not part of portable workspace exports.
+
 Verified in this coding session:
 
 - Official Windows app 0.1.21 and core 0.1.23 archives match their release manifest SHA-256 checksums.

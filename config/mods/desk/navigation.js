@@ -6,6 +6,7 @@ import { t, locale, setLocale } from './i18n.js';
 import { currentAppearance, switchAppearance } from './themes.js';
 import { previewURL } from './browser-url.js';
 import { codexColorMode } from './provider-colors.js';
+import { openApiClient } from './api-client.js';
 async function toggleCodexColors(cx) {
   const file = appHome() + '/data/provider-colors.json';
   try {
@@ -37,6 +38,7 @@ export function toolbar(view) {
     .child(tool('toolbar-integrations', 'link', t('Integrasi') + ' ▾', () => openToolbar('integrations')))
     .child(div().w(1).h(20).bg(C.line))
     .child(tool('toolbar-browser', 'browser', 'Browser', () => openForm('browser')))
+    .child(tool('toolbar-api', 'link', 'API', openApiClient, shared('desk.rightView') === 'api').tooltip(t('HTTP request di panel kanan')))
     .child(tool('toolbar-appearance', 'palette', '', () => openToolbar('appearance')).tooltip(t('Tampilan')))
     .child(tool('toolbar-settings', 'settings', '', () => openToolbar('settings')).tooltip(t('Pengaturan')))
     .child(tool('toolbar-create', 'plus', '', () => openToolbar('create'), true).tooltip(t('Tambah')));

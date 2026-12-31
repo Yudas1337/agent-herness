@@ -2,6 +2,7 @@ import {decisionCard,initDecisionInputs} from './decisions.js';
 import { PROVIDERS, providerName } from './provider-catalog.js';
 import { initNewProject, newProjectForm } from './project-create.js';
 import { connectionTarget } from './connections.js';
+import { initApiClient, apiClient, openApiClient } from './api-client.js';
 import { initAgentPicker, agentProjectPicker } from './agent-project-picker.js';
 import { selectedAgentProject } from './agent-projects.js';
 import { initProfiles, profileForm } from './profiles.js';
@@ -95,6 +96,7 @@ export default class Desk extends View {
     this.archiveFrom = InputState.new({placeholder:'YYYY-MM-DD'}); this.archiveTo = InputState.new({placeholder:'YYYY-MM-DD'});
     for (const input of [this.archiveFrom,this.archiveTo]) input.on('change', (_e,cx)=>cx.notify());
     this.handle = cx.focus_handle();
+    if(props()?.part === 'board')initApiClient(this,cx);
     if(props()?.mode)this.handle.focus();
     if(props()?.mode === 'toolbar-menu' && props()?.menu === 'appearance' && !checking()) cx.spawn(async cx => { try { const raw = await readTextFile(appHome() + '/data/provider-colors.json'); setShared('desk.codexColors', raw ? JSON.parse(raw).codex || 'terminal' : 'terminal'); } catch {} cx.notify(); });
     if(props()?.mode === 'visual' && !checking()) initVisual(this, cx);
@@ -110,6 +112,7 @@ export default class Desk extends View {
           if (command === 'language-en' || command === 'desk.language-en') setLocale('en');
           if (command === 'language-id' || command === 'desk.language-id') setLocale('id');
           if (command === 'browser' || command === 'desk.browser') open('browser');
+          if (command === 'api' || command === 'desk.api') openApiClient();
           if (command === 'project' || command === 'desk.project') open('project-new');
           if (command === 'profiles' || command === 'desk.profiles') open('profiles');
           if (command === 'help' || command === 'desk.help') open('help');
@@ -420,6 +423,7 @@ export default class Desk extends View {
     if (part === 'top') return this.top();
     if (part === 'side') return this.side();
     if (part === 'tabs') return this.tabs();
+    if (part === 'board' && shared('desk.rightView') === 'api') return apiClient(this, cx);
     if (shared('desk.rightView') === 'worker') return workerPanel(this, cx);
     return this.board(cx);
   }

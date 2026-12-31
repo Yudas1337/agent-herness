@@ -31,6 +31,7 @@ A local control center built on [Herdr](https://herdr.dev/): projects and worker
 | **Sidebar groups** | Organize repositories under names such as Airpay, with collapsible groups and each repository's own workers. |
 | **Grouped toolbar** | Work, Code, and Integrations menus with vector icons; Appearance and Settings open compact popups. |
 | **Browser** | Save a localhost preview URL per project and open it in your system browser. |
+| **API Client** | Send HTTP requests in the resizable right panel beside your terminal, inspect responses, and save requests and local/dev environments per project or group. |
 | **Account profiles** | Multiple GitHub/GitLab credentials on the same host, bound separately to each repository. |
 | **Workspace profiles** | Separate local workspaces with profile switching and portable JSON export/import for projects and saved session records. |
 | **Agent tabs** | Open several agent sessions across repositories, pin favorites to the left, and close/reopen tabs without archiving sessions. Explorer expands the selected agent's repository. |
@@ -226,6 +227,16 @@ Open the palette icon (**Appearance**) in the top bar and select **Dark** or **L
 Start your project's dev server in its terminal, then open **Browser**. Select the repository, enter a URL such as `http://localhost:5173`, and **Open preview**. The URL is saved per repository. Supported hosts are localhost, 127.0.0.1, and ::1 over HTTP(S). This opens your system browser; it does not embed a browser or automatically install dependencies and run a server.
 
 ![Native transparency slider with demo data](docs/screenshots/transparency-slider.png)
+
+## API Client in the right split
+
+Click **API** in the toolbar (or choose **Agent Desk: API Client** in the palette). The resizable right panel opens beside the terminal; drag its divider to give either side more room. The close icon returns to session details. Selecting another agent keeps the API panel open.
+
+Choose a project or group with **Change**. Each has its own saved requests and environments. Enter a URL, choose an HTTP method, and use the **Params**, **Headers**, **Body**, and **Auth** tabs to configure the request. Params and headers use editable **Key / Value / Description** tables: check rows to send them, uncheck to keep them without sending, and add or remove rows as needed. Typing in the last row adds another blank row. Repeated keys retain their separate values; descriptions are saved but never transmitted. Older saved JSON-object headers and params open automatically as table rows. Body supports JSON, plain text, and a JSON object converted to URL-encoded form data. Auth supports None, Bearer and Basic. Click **Send request** to send; HTTP 4xx/5xx responses are still shown with status, duration, preview size, body and response headers. Pretty formats JSON, Raw preserves the decoded text, and the response editor supports selection and copy.
+
+In **Environment**, set string variables such as `{"baseUrl":"http://localhost:3000","token":"your-token"}`, click **Save environment**, and use `{{baseUrl}}/api/health` or `{{token}}` in the request. The **local** and **dev** environments are separate. Missing variables prevent transmission. Name a request and click **Save**; reopen it from **Saved**. **New** clears the editor, and **Delete** removes the selected saved request.
+
+Collections are stored encrypted in each workspace profile's local `api-client.sqlite` using Windows DPAPI or macOS Keychain. They are not included in portable workspace exports. Request input uses disposable local files rather than command arguments, and responses are not saved. Requests time out after 30 seconds. Decoded response previews stop at 2 MiB; binary responses show a placeholder. Gzip, deflate and Brotli are decoded. TLS certificates are verified, and redirects are shown as responses. This first version does not include collection/cURL import, scripts, OAuth flows, file uploads or a cookie jar.
 
 ## Gemini CLI
 

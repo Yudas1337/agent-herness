@@ -50,6 +50,7 @@ export function prepareProfile(root,id,preferences={}) {
   if(!existsSync(shared))writeFileSync(shared,JSON.stringify({layout:'agent-desk','frame.welcomed':'skipped','desk.locale':preferences.locale||'en'}));
   const scripts=path.join(paths.home,'scripts');mkdirSync(scripts,{recursive:true});
   writeFileSync(path.join(scripts,'desk.mjs'),'process.env.AGENT_DESK_PROFILE='+JSON.stringify(id)+';\nawait import('+JSON.stringify(pathToFileURL(path.join(root,'scripts','desk.mjs')).href)+');\n');
+  writeFileSync(path.join(scripts,'http-client-cli.mjs'),'process.env.AGENT_DESK_PROFILE='+JSON.stringify(id)+';\nawait import('+JSON.stringify(pathToFileURL(path.join(root,'scripts','http-client-cli.mjs')).href)+');\n');
   return paths;
 }
 function remoteAt(cwd) {

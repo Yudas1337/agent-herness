@@ -44,7 +44,7 @@ export function openForm(mode, extra = {}) { return openOverlay({ mod: 'desk', k
 export function selectWorker(worker) {
   if (!worker) return;
   revealWorker(data(),worker);
-  setShared('desk.selectedWorker', worker.id); setShared('desk.rightView', 'worker');
+  setShared('desk.selectedWorker', worker.id); if(shared('desk.rightView') !== 'api')setShared('desk.rightView', 'worker');
   if (worker.archived) return;
   if (worker.space) run('space.select', { id: worker.space });
   if (worker.tab) run('tab.select', { id: worker.tab });
