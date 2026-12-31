@@ -66,7 +66,7 @@ export function newProjectForm(view, cx) {
       .child(div().text_size(11).text_color(C.muted).child(t('Tidak membuat repo di GitHub/GitLab atau melakukan push. Folder yang sudah ada tidak ditimpa.'))))
     .when(Boolean(view.error), el => el.child(div().text_size(11).text_color(C.red).child(t(view.error))))
     .child(h_flex().gap(7)
-      .child(button('project-open-existing', t('Buka proyek yang ada'), (_e, cx) => { if (!view.busy) { closeOverlay(p.overlay); view.addExistingProject(cx); } }))
+      .child(button('project-open-existing', t('Buka proyek yang ada'), (_e, cx) => view.addExistingProject(cx, true)))
       .child(div().flex_1())
 
       .child(button('new-project-submit', t(view.busy ? 'MEMPROSES…' : view.projectMode === 'clone' ? 'Clone & tambahkan' : 'Buat proyek'), (_e, cx) => createNewProject(view, cx), true).when(view.busy, el => el.opacity(0.5))));

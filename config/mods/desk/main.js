@@ -252,8 +252,9 @@ export default class Desk extends View {
     });
   }
   addProject(cx) { if (!this.busy && !checking()) openForm('project-new'); }
-  addExistingProject(cx) {
+  addExistingProject(cx, close = false) {
     if (this.busy || checking()) return;
+    const overlay = props()?.overlay;
     this.busy = true; cx.notify();
     cx.spawn(async cx => {
       try {
@@ -261,6 +262,8 @@ export default class Desk extends View {
         if (folder) {
           await this.call('add-project', { path: folder });
           setShared('desk.snapshot', await this.call('snapshot'));
+          // Keep the dialog's async task alive until the picker and registration finish.
+          if (close) closeOverlay(overlay);
         }
       } catch (error) { notify({ title: t('Proyek belum ditambahkan'), body: t(error.message), level: 'error' }); }
       finally { this.busy = false; cx.notify(); }
@@ -373,6 +376,9 @@ export default class Desk extends View {
     const selectedProject = selectedAgentProject(this, data);
     return frame.child(div().font_bold().text_size(19).child(taskMode ? t('Beri tugas ke worker') : t('Siapkan agent')))
       .child(div().text_size(11).text_color(C.muted).child(taskMode ? t('Tugas dicatat di board dan dikirim ke sesi worker.') : t('Pilih grup dan proyek, lalu atur provider dan peran agent.')))
+      .when(!taskMode, el => el.child(v_flex().flex_none().gap(5)
+        .child(caption(t('NAMA')))
+        .child(Input.new(this.name).h(36).min_h(36).px(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12))))
       .child(v_flex().flex_1().min_h(0).id('agent-form-scroll').overflow_y_scrollbar().pr(14).pb(4).gap(9)
         .when(!taskMode, el => el.child(agentProjectPicker(this, data)))
         .when(!taskMode && Boolean(selectedProject), el => el
@@ -383,9 +389,7 @@ export default class Desk extends View {
           .child(h_flex().gap(8).child(btn('role-worker', 'Worker', (_e, cx) => { this.role = 'worker'; cx.notify(); }, this.role === 'worker')).child(btn('role-coordinator', t('Koordinator'), (_e, cx) => { this.role = 'coordinator'; this.name.set_value(t('Koordinator')); cx.notify(); }, this.role === 'coordinator')))
           .when(this.role!=='coordinator',el=>el.child(caption(t('KOORDINATOR'))).child(h_flex().gap(6).flex_wrap()
             .child(btn('agent-no-coordinator',t('Tanpa koordinator'),(_e,cx)=>{this.coordinator=null;cx.notify();},!this.coordinator))
-            .children(coordinatorsForProject(data,selectedProject.id).map(row=>btn('agent-coordinator-'+row.id,row.name,(_e,cx)=>{this.coordinator=row.id;cx.notify();},this.coordinator===row.id)))))
-          .child(caption(t('NAMA')))
-          .child(Input.new(this.name).h(36).px(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12)))
+            .children(coordinatorsForProject(data,selectedProject.id).map(row=>btn('agent-coordinator-'+row.id,row.name,(_e,cx)=>{this.coordinator=row.id;cx.notify();},this.coordinator===row.id))))))
         .when(!taskMode && !selectedProject && !this.agentChoosingGroup && Boolean(this.agentGroup), el => el.child(small(t('Pilih proyek untuk melanjutkan.'))))
         .when(taskMode, el => el.child(caption(t('TUGAS'))).child(Textarea.new(this.task).h(210).p(10).bg(C.bg).border_1().border_color(C.line).rounded(0).text_size(12))))
       .when(Boolean(this.error), el => el.child(div().text_color(C.orange).text_size(11).child(t(this.error))))

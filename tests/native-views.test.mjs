@@ -5,19 +5,23 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 const host = `
 export const context = { props: {}, shared: {}, text: [] };
-export function element() { let node; node = new Proxy({}, {get(_t,key) {
+export function element() { let node,elementId; node = new Proxy({}, {get(_t,key) {
+  if (key === 'id') return value => { elementId=value; return node; };
+  if (key === 'on_click') return callback => { (context.clicks ||= {})[elementId]=callback; return node; };
   if (key === 'when') return (condition, callback) => { if(condition) callback(node); return node; };
   if (key === 'child') return value => { if(typeof value === 'string') context.text.push(value); return node; };
   return () => node;
 }}); return node; }
 export const svg=element, div=element, v_flex=element, h_flex=element;
 export const Input={new:element}, Textarea={new:element}, Slider={new:element}, SliderTrack={new:element}, SliderIndicator={new:element}, SliderThumb={new:element};
-export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>{if(context.rendering)throw Error('Cannot create state during render');return {on(){}};}}, checking=()=>true, pickFolder=async()=>null, pickFiles=async()=>null;
+export const InputState={new:()=>({on(){}})}, TextareaState={new:()=>{if(context.rendering)throw Error('Cannot create state during render');return {on(){}};}}, checking=()=>context.checking ?? true, pickFolder=async()=>context.pickFolder?.()??null, pickFiles=async()=>null;
+export class View {}
+export const ScrollHandle={new:()=>({})}, terminals=()=>[],spaces=()=>[],focused=()=>({}),setAgentOrder=()=>{},exec=()=>{},window=()=>({}),setWindowTitle=()=>{},nextCommand=()=>{};
 export const SliderState={new:()=>({on(){},set_value(){}})};
 export const props=()=>context.props, shared=key=>context.shared[key], setShared=(key,value)=>context.shared[key]=value;
 export const agents=()=>[], theme=()=>new Proxy({}, {get:()=> '#aabbcc'});
 export const appHome=()=>'', readTextFile=async path=>context.files?.[path]??null, writeTextFile=async(path,text,expected)=>{if(context.failPath===path)throw Error('Fixture write failure');if((context.files?.[path]??null)!==expected)throw Error('Changed');(context.files ||= {})[path]=text;}, notify=()=>{};
-export const run=(...args)=>(context.commands ||= []).push(args), closeOverlay=()=>{}, openOverlay=()=>{};
+export const run=(...args)=>(context.commands ||= []).push(args), closeOverlay=id=>context.closeOverlay?.(id), openOverlay=()=>{};
 `;
 const hostURL = 'data:text/javascript,' + encodeURIComponent(host);
 registerHooks({ resolve(specifier, context, next) {
@@ -30,6 +34,7 @@ const { sidebar, groupForm } = await import('../config/mods/desk/groups.js');
 const { sourceControlScreen } = await import('../config/mods/desk/source-control.js');
 const { jiraScreen, jiraForm } = await import('../config/mods/desk/jira.js');
 const { newProjectForm, createNewProject } = await import('../config/mods/desk/project-create.js');
+const { default: Desk } = await import('../config/mods/desk/main.js');
 const { agentProjectPicker } = await import('../config/mods/desk/agent-project-picker.js');
 const { profileForm } = await import('../config/mods/desk/profiles.js');
 const {workerBranches}=await import('../config/mods/desk/worker-tree.js');
@@ -175,6 +180,40 @@ test('new project forms render init, clone, location, group and account choices 
 test('embedded URL credentials are rejected before the create form sends a process argument', () => {
   let calls=0;const current={projectURL:{value:()=> 'https://user:fixture-secret@github.com/owner/repo.git'},action(){calls++;}};
   createNewProject(current,{notify(){}});assert.equal(calls,0);assert.match(current.error,/credentials/);assert.ok(!current.error.includes('fixture-secret'));
+});
+
+test('agent name is shown before the scrolling project picker and submitted for either role', () => {
+  for(const language of ['en','id'])for(const role of ['worker','coordinator']) {
+    reset(language);context.props={mode:'worker'};
+    context.shared['desk.snapshot']={...snapshot,groups:[{id:'g1',name:'Workspace'}],projects:[{id:'p1',name:'API',group:'g1'}]};
+    const sent=[];const current=Object.assign(new Desk(),view(),{role,provider:'codex',agentGroup:'g1',agentChoosingGroup:false,agentGroupSearch:{value:()=>''},agentProjectSearch:{value:()=>''},name:{value:()=> 'Backend agent'},action(...args){sent.push(args);}});
+    current.dialog({});
+    const nameLabel=language==='en'?'NAME':'NAMA',groupLabel=language==='en'?'GROUP':'GRUP';
+    assert.ok(context.text.indexOf(nameLabel)>=0);
+    assert.ok(context.text.indexOf(nameLabel)<context.text.indexOf(groupLabel),'name must remain above the project picker');
+    context.clicks['dialog-submit']({},{});
+    assert.equal(sent[0][1],'start-worker');assert.equal(sent[0][2].name,'Backend agent');assert.equal(sent[0][2].role,role);
+  }
+});
+
+test('open existing keeps its dialog alive until registration completes, including cancel and failure', async () => {
+  for (const outcome of ['success','cancel','failure']) {
+    reset(); context.props={mode:'project-new',overlay:'new-project'};context.checking=false;
+    let closed=false,finishPick;const pending=[];const calls=[];
+    context.closeOverlay=id=>{assert.equal(id,'new-project');closed=true;};
+    context.pickFolder=()=>new Promise(resolve=>{finishPick=resolve;});
+    const current=Object.assign(new Desk(),{newProjectName:{value:()=>''},projectBase:{value:()=>''},projectURL:{value:()=>''},projectMode:'init',async call(command,payload){assert.equal(closed,false);calls.push([command,payload]);if(outcome==='failure')throw Error('Invalid Git project');return snapshot;}});
+    const cx={notify(){},spawn(task){if(!closed)pending.push(task(cx));}};
+    try {
+      newProjectForm(current,cx);context.clicks['project-open-existing']({},cx);
+      assert.equal(closed,false,'dialog must own the pending picker until it finishes');
+      assert.equal(current.busy,true);assert.equal(typeof finishPick,'function');
+      finishPick(outcome==='cancel'?null:'/projects/existing');await Promise.all(pending);
+      assert.equal(current.busy,false);assert.equal(closed,outcome==='success');
+      assert.deepEqual(calls.map(row=>row[0]),outcome==='cancel'?[]:outcome==='failure'?['add-project']:['add-project','snapshot']);
+      if(outcome!=='cancel')assert.deepEqual(calls[0][1],{path:'/projects/existing'});
+    } finally { delete context.checking;delete context.pickFolder;delete context.closeOverlay; }
+  }
 });
 test('task forms render with existing tasks in both languages without changing user titles', () => {
   for (const language of ['en', 'id']) for (const mode of ['new-task', 'queue-task', 'move-task', 'connect']) {
